@@ -20,6 +20,7 @@ import PrintHub, { DocPicker } from "../components/PrintHub.jsx";
 import { renderDocsToHtml, documentLabels, sendDocumentsEmail } from "../lib/email.js";
 import { formatAmount, formatDate, initials, toDateTimeLocal, ENERGY_LABELS, GEARBOX_LABELS } from "../utils/format.js";
 import DateInput from "../components/DateInput.jsx";
+import PaymentMethodSelect, { versementMethod, versementObservation } from "../components/PaymentMethodSelect.jsx";
 
 const FILTERS = [
   { key: "", tkey: "reservations.filterAll" },
@@ -296,6 +297,9 @@ function VersementForm({ sale, onClose, onCreated }) {
   const [data, setData] = useState(null);
   const [amount, setAmount] = useState("");
   const [description, setDescription] = useState("");
+  // Pre-filled with the mode chosen on the sale — the usual case is that the
+  // client keeps paying the same way.
+  const [paymentMethod, setPaymentMethod] = useState(sale.paymentMethod || "");
   const [date, setDate] = useState(toDateTimeLocal());
   const [saving, setSaving] = useState(false);
 
@@ -318,7 +322,7 @@ function VersementForm({ sale, onClose, onCreated }) {
     setSaving(true);
     try {
       await salesApi.addVersement(sale.id, sale.carId, {
-        amount: thisAmount, description, date: new Date(date).toISOString(),
+        amount: thisAmount, description, paymentMethod, date: new Date(date).toISOString(),
       });
       const fresh = await salesApi.versements(sale.id);
       toast(t("versements.createdToast"));
@@ -376,6 +380,10 @@ function VersementForm({ sale, onClose, onCreated }) {
           <span className={`text-lg font-black ${restAfter > 0 ? "text-rose-400" : "text-emerald-400"}`}>{formatAmount(restAfter)}</span>
         </div>
 
+        <Field label={t("versements.paymentMethod")}>
+          <PaymentMethodSelect value={paymentMethod} onChange={setPaymentMethod} />
+        </Field>
+
         <Field label={`${t("versements.observation")} (${t("common.optional")})`}>
           <input className="input" value={description} onChange={(e) => setDescription(e.target.value)} placeholder={t("versements.observationHint")} />
         </Field>
@@ -390,7 +398,7 @@ function VersementForm({ sale, onClose, onCreated }) {
  * the same "Versements" statement template (FR / AR chosen at print time).
  * ------------------------------------------------------------------------- */
 function VersementHistory({ sale, showroom, onClose, onChanged }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const toast = useToast();
   const openPrint = usePrintDialog();
   const [data, setData] = useState(null);
@@ -410,7 +418,8 @@ function VersementHistory({ sale, showroom, onClose, onChanged }) {
   const saveEdit = async () => {
     try {
       await salesApi.updateVersement(edit.id, {
-        amount: Number(edit.amount) || 0, description: edit.description, date: new Date(edit.date).toISOString(),
+        amount: Number(edit.amount) || 0, description: edit.description,
+        paymentMethod: edit.paymentMethod || "", date: new Date(edit.date).toISOString(),
       });
       setEdit(null); await load(); onChanged?.();
       toast(t("versements.updatedToast"));
@@ -469,11 +478,11 @@ function VersementHistory({ sale, showroom, onClose, onChanged }) {
                       <td className="p-2.5 text-emerald-400 font-bold">{formatAmount(p.amount)}</td>
                       <td className="p-2.5 text-rose-400">{formatAmount(p.restAfter)}</td>
                       <td className="p-2.5 text-text-muted whitespace-nowrap">{formatDate(p.date)}</td>
-                      <td className="p-2.5 text-text-muted">{p.description || "—"}</td>
+                      <td className="p-2.5 text-text-muted">{versementObservation(p, sale, i18n.language) || "—"}</td>
                       <td className="p-2.5">
                         <ActionMenu items={[
                           { label: t("common.print"), icon: Printer, onClick: () => printOne(p) },
-                          { label: t("common.edit"), icon: Pencil, onClick: () => setEdit({ ...p, date: toDateTimeLocal(p.date) }) },
+                          { label: t("common.edit"), icon: Pencil, onClick: () => setEdit({ ...p, paymentMethod: versementMethod(p, sale), date: toDateTimeLocal(p.date) }) },
                           { label: t("common.delete"), icon: Trash2, danger: true, onClick: () => setDeleteId(p.id) },
                         ]} />
                       </td>
@@ -493,6 +502,9 @@ function VersementHistory({ sale, showroom, onClose, onChanged }) {
           <div className="space-y-4">
             <Field label={t("common.amount")}><input className="input" type="number" value={edit.amount} onChange={(e) => setEdit({ ...edit, amount: e.target.value })} /></Field>
             <Field label={t("common.datetime")}><DateInput withTime value={edit.date} onChange={(v) => setEdit({ ...edit, date: v })} /></Field>
+            <Field label={t("versements.paymentMethod")}>
+              <PaymentMethodSelect value={edit.paymentMethod || ""} onChange={(v) => setEdit({ ...edit, paymentMethod: v })} />
+            </Field>
             <Field label={t("versements.observation")}><input className="input" value={edit.description || ""} onChange={(e) => setEdit({ ...edit, description: e.target.value })} /></Field>
           </div>
         )}

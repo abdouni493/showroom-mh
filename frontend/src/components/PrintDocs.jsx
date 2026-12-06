@@ -6,6 +6,7 @@ import {
 import { PrintLogo } from "./AnimatedLogo.jsx";
 import { formatAmount, formatDate, formatDateTime } from "../utils/format.js";
 import { numberToWords } from "../utils/numberToWords.js";
+import { paymentMethodLabel, versementMethod, versementObservation } from "./PaymentMethodSelect.jsx";
 
 /* ============================================================================
  * Additional A4 print templates, bilingual (fr / ar), built from the paper
@@ -111,6 +112,7 @@ const D = {
     colVersements: "Versements",
     colVersementDate: "Date de versements",
     colObservation: "Observation",
+    colPaymentMode: "Mode de paiement",
     totalPaidLabel: "Total",
     restToPay: "Reste à payer",
     sigAgencyStamp: "Signature et cachet de l'Agence",
@@ -268,6 +270,7 @@ const D = {
     colVersements: "الدفعات",
     colVersementDate: "تاريخ الدفعة",
     colObservation: "ملاحظة",
+    colPaymentMode: "طريقة الدفع",
     totalPaidLabel: "المجموع",
     restToPay: "المبلغ المتبقي",
     sigAgencyStamp: "توقيع و ختم الوكالة",
@@ -901,8 +904,11 @@ export function BonVersement({ sale, showroom, lang = "fr", payment, amount }) {
         {lines.map(([label, value, strong], i) => (
           <Row key={i} lang={lang} label={label} value={value} strong={strong} />
         ))}
-        {(payment?.description || sale?.paymentMethod) && (
-          <Row lang={lang} label={x.paymentMode} value={payment?.description || sale?.paymentMethod} />
+        {!!versementMethod(payment, sale) && (
+          <Row lang={lang} label={x.paymentMode} value={paymentMethodLabel(versementMethod(payment, sale), lang)} />
+        )}
+        {!!versementObservation(payment, sale, lang) && (
+          <Row lang={lang} label={x.colObservation} value={versementObservation(payment, sale, lang)} />
         )}
         <div
           style={{
@@ -1396,6 +1402,7 @@ export function VersementStatement({ sale, showroom, lang = "fr", payments = [],
           <Row lang={lang} label={x.colBrand} value={carName(car)} strong />
           <Row lang={lang} label={x.plate} value={car.plate} />
           <Row lang={lang} label={x.versementLabel} value={formatAmount(featured?.amount || 0)} />
+          <Row lang={lang} label={x.paymentMode} value={paymentMethodLabel(versementMethod(featured, sale), lang) || "—"} />
           <Row lang={lang} label={x.remiseLabel} value={formatAmount(reduction)} last />
         </Frame>
       </div>
@@ -1403,11 +1410,12 @@ export function VersementStatement({ sale, showroom, lang = "fr", payments = [],
       {/* Versements table */}
       <table style={{ width: "100%", borderCollapse: "collapse", tableLayout: "fixed", marginTop: 10 }}>
         <colgroup>
-          <col style={{ width: "17%" }} />
           <col style={{ width: "13%" }} />
-          <col style={{ width: "22%" }} />
-          <col style={{ width: "20%" }} />
-          <col style={{ width: "28%" }} />
+          <col style={{ width: "11%" }} />
+          <col style={{ width: "18%" }} />
+          <col style={{ width: "17%" }} />
+          <col style={{ width: "18%" }} />
+          <col style={{ width: "23%" }} />
         </colgroup>
         <thead>
           <tr>
@@ -1415,13 +1423,14 @@ export function VersementStatement({ sale, showroom, lang = "fr", payments = [],
             <th style={s.th}>{x.colBonNo}</th>
             <th style={{ ...s.th, textAlign: s.end }}>{x.colVersements}</th>
             <th style={s.th}>{x.colVersementDate}</th>
+            <th style={s.th}>{x.colPaymentMode}</th>
             <th style={s.th}>{x.colObservation}</th>
           </tr>
         </thead>
         <tbody>
           {list.length === 0 ? (
             <tr>
-              <td style={{ ...s.td, textAlign: "center", color: MUTE }} colSpan={5}>—</td>
+              <td style={{ ...s.td, textAlign: "center", color: MUTE }} colSpan={6}>—</td>
             </tr>
           ) : (
             list.map((p, i) => {
@@ -1433,7 +1442,8 @@ export function VersementStatement({ sale, showroom, lang = "fr", payments = [],
                   <td style={{ ...s.td, ...ltr, textAlign: s.start }}>{bonNo}</td>
                   <td style={{ ...s.td, textAlign: s.end, fontWeight: 800, ...ltr }}>{formatAmount(p.amount)}</td>
                   <td style={{ ...s.td, whiteSpace: "nowrap", ...ltr, textAlign: s.start }}>{formatDate(p.date)}</td>
-                  <td style={{ ...s.td, color: MUTE }}>{dash(p.description)}</td>
+                  <td style={{ ...s.td, fontWeight: hot ? 800 : 600 }}>{dash(paymentMethodLabel(versementMethod(p, sale), lang))}</td>
+                  <td style={{ ...s.td, color: MUTE }}>{dash(versementObservation(p, sale, lang))}</td>
                 </tr>
               );
             })

@@ -43,3 +43,35 @@ export default function PaymentMethodSelect({
     </select>
   );
 }
+
+/* ---------------------------------------------------------------------------
+ * Shared label helpers — used by the Sales screens and by every printed
+ * document so a payment mode always reads the same way.
+ * ------------------------------------------------------------------------- */
+const INITIAL_TEXT = { fr: "Versement initial", ar: "الدفعة الأولى" };
+const PLAIN_TEXT = { fr: "Versement", ar: "دفعة" };
+const BY_TEXT = { fr: "par", ar: "بواسطة" };
+
+// Stored value (always the French label) → text for the current language.
+export function paymentMethodLabel(value, lang = "fr") {
+  if (!value) return "";
+  const m = PAYMENT_METHODS.find((x) => x.value === value);
+  return lang === "ar" ? m?.ar || value : value;
+}
+
+// Mode of one versement: its own, or the sale's mode for the initial one
+// (rows written before versements carried a mode of their own).
+export function versementMethod(payment, sale) {
+  return payment?.paymentMethod || (payment?.isInitial ? sale?.paymentMethod : "") || "";
+}
+
+// Observation of one versement — "Versement initial (par Chèque)".
+export function versementObservation(payment, sale, lang = "fr") {
+  const ar = lang === "ar";
+  const key = ar ? "ar" : "fr";
+  let base = (payment?.description || "").trim();
+  if (payment?.isInitial && (!base || /^versement\s+initial$/i.test(base))) base = INITIAL_TEXT[key];
+  const method = paymentMethodLabel(versementMethod(payment, sale), lang);
+  if (!method) return base;
+  return `${base || PLAIN_TEXT[key]} (${BY_TEXT[key]} ${method})`;
+}

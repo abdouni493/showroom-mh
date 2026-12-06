@@ -492,6 +492,7 @@
     "historyTitle": "Historique des versements",
     "printAll": "Imprimer tous les versements",
     "bonNo": "N° du bon",
+    "paymentMethod": "Mode de paiement",
     "initial": "Initial",
     "none": "Aucun versement",
     "edit": "Modifier le versement",

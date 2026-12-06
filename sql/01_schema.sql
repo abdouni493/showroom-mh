@@ -532,12 +532,15 @@ CREATE TABLE IF NOT EXISTS public.sale_payments (
   amount      NUMERIC(12,2) NOT NULL DEFAULT 0,
   -- true for the down payment recorded when the sale itself was created
   is_initial  BOOLEAN NOT NULL DEFAULT false,
+  -- Mode de paiement de ce versement (Espèces, Chèque, Virement...)
+  payment_method TEXT,
   date        TIMESTAMPTZ DEFAULT NOW(),
   description TEXT,
   created_at  TIMESTAMPTZ DEFAULT NOW()
 );
 ALTER TABLE public.sale_payments ADD COLUMN IF NOT EXISTS reference  TEXT;
 ALTER TABLE public.sale_payments ADD COLUMN IF NOT EXISTS is_initial BOOLEAN NOT NULL DEFAULT false;
+ALTER TABLE public.sale_payments ADD COLUMN IF NOT EXISTS payment_method TEXT;
 
 DO $uniq$
 BEGIN
@@ -591,8 +594,8 @@ CREATE OR REPLACE FUNCTION public.seed_initial_sale_payment()
 RETURNS TRIGGER LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $fn$
 BEGIN
   IF COALESCE(NEW.amount_paid, 0) > 0 THEN
-    INSERT INTO public.sale_payments (sale_id, car_id, amount, is_initial, date, description)
-    VALUES (NEW.id, NEW.car_id, NEW.amount_paid, true, NEW.date, 'Versement initial');
+    INSERT INTO public.sale_payments (sale_id, car_id, amount, is_initial, date, description, payment_method)
+    VALUES (NEW.id, NEW.car_id, NEW.amount_paid, true, NEW.date, 'Versement initial', NEW.payment_method);
   END IF;
   RETURN NEW;
 END;
@@ -874,8 +877,8 @@ UPDATE public.sale_payments SET reference = 'REG-' || LPAD(id::text, 4, '0') WHE
 
 -- Sales recorded before the down payment became a payment row: recreate it so
 -- the totals stay right the next time a payment is added.
-INSERT INTO public.sale_payments (sale_id, car_id, amount, is_initial, date, description)
-SELECT s.id, s.car_id, s.amount_paid, true, s.date, 'Versement initial'
+INSERT INTO public.sale_payments (sale_id, car_id, amount, is_initial, date, description, payment_method)
+SELECT s.id, s.car_id, s.amount_paid, true, s.date, 'Versement initial', s.payment_method
   FROM public.sales s
  WHERE COALESCE(s.amount_paid, 0) > 0
    AND NOT EXISTS (SELECT 1 FROM public.sale_payments p WHERE p.sale_id = s.id);

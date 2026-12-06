@@ -833,7 +833,26 @@ export function computeSaleTotal({ basePrice, tvaEnabled, tvaRate, reductionType
 }
 // Make SUM(sale_payments) match the amount the user typed, by adjusting only
 // the "Versement initial" row (created / deleted as needed).
-async function reconcileInitialPayment(saleId, carId, target) {
+// The `payment_method` column of sale_payments arrives with sql/12. Until that
+// migration is run the write is retried without it, so recording a versement
+// keeps working (only the mode is not stored yet).
+function isMissingPaymentMethodColumn(error) {
+  const msg = `${error?.code || ""} ${error?.message || ""}`;
+  return /42703|PGRST204/.test(msg) || /payment_method/.test(msg);
+}
+async function writeSalePayment(run, payload) {
+  const { error } = await run(payload);
+  if (!error) return;
+  if (payload.payment_method !== undefined && isMissingPaymentMethodColumn(error)) {
+    const { payment_method: _drop, ...rest } = payload;
+    const { error: retryError } = await run(rest);
+    if (retryError) throw retryError;
+    return;
+  }
+  throw error;
+}
+
+async function reconcileInitialPayment(saleId, carId, target, paymentMethod) {
   const { data: payments } = await supabase
     .from("sale_payments")
     .select("id, amount, is_initial")
@@ -850,11 +869,17 @@ async function reconcileInitialPayment(saleId, carId, target) {
     return;
   }
   if (initial) {
-    await supabase.from("sale_payments").update({ amount: wanted }).eq("id", initial.id);
+    await writeSalePayment(
+      (patch) => supabase.from("sale_payments").update(patch).eq("id", initial.id),
+      paymentMethod === undefined
+        ? { amount: wanted }
+        : { amount: wanted, payment_method: paymentMethod || null },
+    );
   } else {
-    await supabase.from("sale_payments").insert({
+    await writeSalePayment((payload) => supabase.from("sale_payments").insert(payload), {
       sale_id: saleId, car_id: carId, amount: wanted, is_initial: true,
       date: new Date().toISOString(), description: "Versement initial",
+      payment_method: paymentMethod || null,
     });
   }
 }
@@ -1171,8 +1196,14 @@ export const salesApi = {
     // `amount_paid` is rebuilt from sale_payments by a trigger. Correcting the
     // amount from the edit form therefore means correcting the initial payment
     // row, keeping the later règlements untouched.
-    if (payload.amountPaid !== undefined) {
-      await reconcileInitialPayment(id, existing.car_id, Number(payload.amountPaid) || 0);
+    if (payload.amountPaid !== undefined || payload.paymentMethod !== undefined) {
+      const amount =
+        payload.amountPaid !== undefined
+          ? Number(payload.amountPaid) || 0
+          : Number(existing.amount_paid) || 0;
+      const method =
+        payload.paymentMethod !== undefined ? payload.paymentMethod : existing.payment_method;
+      await reconcileInitialPayment(id, existing.car_id, amount, method);
     }
 
     // An owner règlement already made on this sale follows the new price / share.
@@ -1200,14 +1231,12 @@ export const salesApi = {
     const { error } = await supabase.from("sales").update({ showroom_share: Number(share) || 0 }).eq("id", id);
     if (error) throw error;
   },
-  async addPayment(saleId, carId, amount, description, date) {
-    const { error } = await supabase
-      .from("sale_payments")
-      .insert({
-        sale_id: saleId, car_id: carId, amount: Number(amount), description,
-        date: date || new Date().toISOString(),
-      });
-    if (error) throw error;
+  async addPayment(saleId, carId, amount, description, date, paymentMethod) {
+    await writeSalePayment((payload) => supabase.from("sale_payments").insert(payload), {
+      sale_id: saleId, car_id: carId, amount: Number(amount), description,
+      date: date || new Date().toISOString(),
+      payment_method: paymentMethod || null,
+    });
   },
   // ── Versements (installment payments) of a single sale ────────────────────
   // Every sale_payment of the sale, oldest first, enriched with a running rest
@@ -1234,20 +1263,21 @@ export const salesApi = {
     });
     return { total, paid: running, rest: Math.max(0, total - running), list };
   },
-  async addVersement(saleId, carId, { amount, description, date }) {
-    const { error } = await supabase
-      .from("sale_payments")
-      .insert({
-        sale_id: saleId, car_id: carId, amount: Number(amount) || 0,
-        description: description || null, date: date || new Date().toISOString(),
-      });
-    if (error) throw error;
+  async addVersement(saleId, carId, { amount, description, date, paymentMethod }) {
+    await writeSalePayment((payload) => supabase.from("sale_payments").insert(payload), {
+      sale_id: saleId, car_id: carId, amount: Number(amount) || 0,
+      description: description || null, date: date || new Date().toISOString(),
+      payment_method: paymentMethod || null,
+    });
   },
-  async updateVersement(id, { amount, description, date }) {
+  async updateVersement(id, { amount, description, date, paymentMethod }) {
     const patch = { amount: Number(amount) || 0, description: description ?? null };
     if (date) patch.date = date;
-    const { error } = await supabase.from("sale_payments").update(patch).eq("id", id);
-    if (error) throw error;
+    if (paymentMethod !== undefined) patch.payment_method = paymentMethod || null;
+    await writeSalePayment(
+      (payload) => supabase.from("sale_payments").update(payload).eq("id", id),
+      patch,
+    );
   },
   async deleteVersement(id) {
     const { error } = await supabase.from("sale_payments").delete().eq("id", id);
@@ -1959,12 +1989,17 @@ export const cashApi = {
       });
     }
     for (const r of rows(salePayRes.data)) {
+      // The mode of payment is part of what the caisse shows / searches, so
+      // "Versement initial" reads as "Versement initial (par Chèque)".
+      const base = r.description || (r.isInitial ? "Versement initial" : "");
+      const method = r.paymentMethod || "";
       entries.push({
         id: `salepay-${r.id}`, rawId: r.id, raw: r, category: "sale", dir: "IN",
         label: `Versement vente${carName(r.car) ? " — " + carName(r.car) : ""}`,
-        sub: clientName(r.sale?.client) || (r.isInitial ? "Versement initial" : ""),
+        sub: clientName(r.sale?.client) || base,
+        paymentMethod: method || null,
         reference: r.sale?.reference, amount: Number(r.amount) || 0, date: r.date,
-        description: r.description || "",
+        description: [base, method ? `(par ${method})` : ""].filter(Boolean).join(" "),
       });
     }
     for (const r of rows(purchasesRes.data)) {
