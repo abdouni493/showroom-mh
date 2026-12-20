@@ -1,6 +1,6 @@
 -- ============================================================================
 --  ALTECH SHOWROOM - COMPLETE SUPABASE SCHEMA  (part 1/3 : tables & triggers)
---  Project : https://nnqrfbqxqfepjwglfgiu.supabase.co
+--  Project : https://gnxqbuvhzdsptebpygou.supabase.co
 --
 --  Run 01_schema.sql, then 02_security.sql, then 03_storage.sql
 --  in : Supabase Dashboard -> SQL Editor -> New query

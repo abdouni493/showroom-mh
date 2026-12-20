@@ -98,7 +98,7 @@ CREATE POLICY "app storage auth delete" ON storage.objects
 -- ============================================================================
 CREATE OR REPLACE FUNCTION public.storage_url(bucket TEXT, path TEXT)
 RETURNS TEXT LANGUAGE sql IMMUTABLE AS $fn$
-  SELECT 'https://nnqrfbqxqfepjwglfgiu.supabase.co/storage/v1/object/public/'
+  SELECT 'https://gnxqbuvhzdsptebpygou.supabase.co/storage/v1/object/public/'
          || bucket || '/' || path;
 $fn$;
 

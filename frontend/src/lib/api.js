@@ -245,6 +245,19 @@ export const auth = {
       await supabase
         .from("users")
         .upsert({ auth_id: user.id, full_name: fullName, username, email, role: "admin" }, { onConflict: "auth_id" });
+
+      // The database only creates an administrator while none exists yet.
+      // If no admin row was created for this account, refuse the login.
+      const { data: adminRow } = await supabase
+        .from("users")
+        .select("id")
+        .eq("auth_id", user.id)
+        .eq("role", "admin")
+        .maybeSingle();
+      if (!adminRow) {
+        await supabase.auth.signOut();
+        throw new Error("Un compte administrateur existe déjà. Connectez-vous avec ce compte.");
+      }
     }
     return { id: user?.id, authId: user?.id, email, fullName, username, role: "admin", isAdmin: true, permissions: null };
   },

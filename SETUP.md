@@ -8,10 +8,16 @@ site web public, impressions bilingues (FR / AR) et envoi des documents par emai
 
 ## 1. Base de données Supabase
 
-Projet : `https://nnqrfbqxqfepjwglfgiu.supabase.co`
+Projet : `https://gnxqbuvhzdsptebpygou.supabase.co`
 
-Dans **Supabase → SQL Editor → New query**, exécuter les trois fichiers du dossier
-`sql/`, **dans cet ordre** :
+**Nouveau projet Supabase : un seul fichier suffit.**
+Dans **Supabase → SQL Editor → New query**, coller tout le contenu de
+`sql/00_FULL_INSTALL.sql` puis cliquer **Run**. Il contient tout : tables,
+sécurité, création de l'administrateur depuis la page de connexion, comptes
+employés dans `auth.users`, et les buckets d'images.
+
+Base existante : exécuter les fichiers du dossier `sql/` **dans cet ordre**
+(01 → 13) :
 
 | Ordre | Fichier              | Contenu                                                        |
 |-------|----------------------|----------------------------------------------------------------|

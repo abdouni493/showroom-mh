@@ -82,15 +82,27 @@ export default function Login() {
     }
     setLoading(true);
     try {
+      // Another device may have created the admin in the meantime.
+      if (await authApi.adminExists()) {
+        setAdminExists(true);
+        setMode("login");
+        throw new Error(t("login.adminAlreadyExists"));
+      }
       await register({
         fullName: reg.fullName,
         username: reg.username || reg.email.split("@")[0],
         email: reg.email,
         password: reg.password,
       });
+      // Admin created: the "create admin" option disappears for good.
       setAdminExists(true);
+      setMode("login");
       navigate("/app/dashboard");
     } catch (err) {
+      if (await authApi.adminExists().catch(() => true)) {
+        setAdminExists(true);
+        setMode("login");
+      }
       setError(err.message || t("login.registerFailed"));
     } finally {
       setLoading(false);
@@ -150,11 +162,11 @@ export default function Login() {
             {settings?.name || "Altech Showroom"}
           </motion.p>
           <motion.h1 className="gradient-text heading text-4xl mt-1" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.6 }}>
-            {mode === "register" ? t("login.createAdmin") : t("login.title")}
+            {mode === "register" && !adminExists ? t("login.createAdmin") : t("login.title")}
           </motion.h1>
         </div>
 
-        {mode === "register" ? (
+        {mode === "register" && !adminExists ? (
           <form onSubmit={doRegister} className="space-y-4">
             <p className="text-xs text-text-muted text-center -mt-2 mb-1">{t("login.createAdminHelp")}</p>
 
@@ -246,7 +258,12 @@ export default function Login() {
                 <span className="text-[0.62rem] uppercase tracking-widest text-text-muted">{t("login.or")}</span>
                 <div className="flex-1 h-px bg-red-600/25" />
               </div>
-              <button type="button" className="btn-ghost w-full" onClick={() => { setMode("register"); setError(""); }}>
+              <button type="button" className="btn-ghost w-full" onClick={async () => {
+                setError("");
+                const exists = await authApi.adminExists();
+                setAdminExists(exists);
+                if (!exists) setMode("register");
+              }}>
                 <UserPlus size={15} /> {t("login.createAdmin")}
               </button>
             </motion.div>
