@@ -1,17 +1,6 @@
-# ─────────────────────────────────────────────────────────────────────────────
-# Ce dépôt se déploie depuis SA RACINE : Vercel → Root Directory = VIDE.
-# vercel.json construit frontend/ et publie frontend/dist ; api/ devient les
-# fonctions serverless. Aucun sous-dossier n'est déployable.
-# ─────────────────────────────────────────────────────────────────────────────
-
-# Scripts SQL : exécutés à la main dans Supabase, inutiles au build
-*.sql
-sql/
-
-# Documentation
-README.md
-SETUP.md
-prompt.md
-
-# Misc
-.claude/
+# Fichiers inutiles au déploiement (SQL exécuté à la main dans Supabase, docs)
+/sql/
+/README.md
+/SETUP.md
+/prompt.md
+/.claude/

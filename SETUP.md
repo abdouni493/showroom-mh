@@ -216,6 +216,10 @@ Le dépôt se déploie en **un seul projet, depuis la racine**. Il n'y a **aucun
 serveur à héberger** : le navigateur parle directement à Supabase, et la seule
 fonction serveur est `api/send-email.js`.
 
+> Depuis décembre 2026 le build fonctionne avec **Root Directory vide OU
+> `frontend`** : `vercel.json` (racine) et `frontend/vercel.json` donnent le même
+> résultat, et `frontend/api/send-email.js` relaie la fonction email.
+
 ### Les deux règles
 
 1. **Root Directory : VIDE.** Ne jamais le pointer sur un sous-dossier.

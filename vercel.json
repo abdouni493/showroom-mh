@@ -1,9 +1,9 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": null,
-  "installCommand": "[ -f frontend/package.json ] || { echo 'ERREUR Vercel: Root Directory doit etre VIDE (racine du depot), sans Override Install/Build/Output. Build lance dans' $(pwd); exit 1; }; npm --prefix frontend install",
-  "buildCommand": "npm --prefix frontend run build",
-  "outputDirectory": "frontend/dist",
+  "installCommand": "if [ -f frontend/package.json ]; then npm --prefix frontend install; else npm install; fi",
+  "buildCommand": "if [ -f frontend/package.json ]; then npm --prefix frontend run build && rm -rf dist && cp -r frontend/dist dist; else npm run build; fi",
+  "outputDirectory": "dist",
   "functions": {
     "api/send-email.js": {
       "maxDuration": 30
