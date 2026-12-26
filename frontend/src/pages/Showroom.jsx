@@ -6,6 +6,7 @@ import { useFetch } from "../hooks/useApi.js";
 import { carsApi } from "../lib/api.js";
 import CarCard, { CarImage } from "../components/CarCard.jsx";
 import { Card, Badge, Modal, SkeletonGrid, EmptyState, AnimatedGrid } from "../components/ui.jsx";
+import { useCan } from "../lib/permissions.js";
 import PageHeader from "../components/PageHeader.jsx";
 import {
   formatAmount, formatDate, ENERGY_LABELS, GEARBOX_LABELS,
@@ -192,6 +193,7 @@ function CarDetail({ car }) {
 
 export default function Showroom() {
   const { t } = useTranslation();
+  const can = useCan();
   const [status, setStatus] = useState("");
   const [search, setSearch] = useState("");
   const { data: cars, loading } = useFetch(() => carsApi.list({ status, search }), [status, search]);
@@ -226,7 +228,7 @@ export default function Showroom() {
               key={car.id}
               car={car}
               price={car.purchase?.sellingPrice}
-              onClick={() => setSelected(car)}
+              onClick={can("showroom", "details") ? () => setSelected(car) : undefined}
             />
           ))}
         </AnimatedGrid>

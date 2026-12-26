@@ -144,7 +144,7 @@ export default function Dashboard() {
             <RotateCcw size={13} />
             {period.start ? `Statistiques depuis le ${formatDate(period.start)}` : "Statistiques : cumul total"}
           </span>
-          {can("settings", "edit") && (
+          {can("dashboard", "statsPeriod") && (
             <motion.button className="btn-ghost" onClick={() => setPeriodOpen(true)} whileHover={{ scale: 1.03 }} whileTap={{ scale: 0.97 }} title={periodLabel}>
               <SlidersHorizontal size={16} /> Période des statistiques
             </motion.button>
@@ -157,9 +157,9 @@ export default function Dashboard() {
       )}
 
       {/* Owner règlements waiting to be created (client vehicles already sold) */}
-      {settlements.count > 0 && can("clients", "view") && (
+      {settlements.count > 0 && can("dashboard", "settleAlert") && can("suppliers", "view") && (
         <motion.button
-          onClick={() => navigate("/app/clients?settle=1")}
+          onClick={() => navigate("/app/suppliers?settle=1")}
           initial={{ opacity: 0, y: -10 }}
           animate={{ opacity: 1, y: 0 }}
           whileHover={{ scale: 1.005 }}
@@ -197,7 +197,7 @@ export default function Dashboard() {
       )}
 
       {/* Caisse — the net result card of the Caisse page, mirrored here */}
-      {can("caisse", "view") && (
+      {can("dashboard", "caisseCard") && can("caisse", "view") && (
         <motion.button
           onClick={() => navigate("/app/caisse")}
           initial={{ opacity: 0, y: 12 }}

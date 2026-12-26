@@ -399,6 +399,7 @@ function VersementForm({ sale, onClose, onCreated }) {
  * ------------------------------------------------------------------------- */
 function VersementHistory({ sale, showroom, onClose, onChanged }) {
   const { t, i18n } = useTranslation();
+  const can = useCan();
   const toast = useToast();
   const openPrint = usePrintDialog();
   const [data, setData] = useState(null);
@@ -442,9 +443,11 @@ function VersementHistory({ sale, showroom, onClose, onChanged }) {
       footer={
         <>
           <button className="btn-ghost" onClick={onClose}>{t("common.close")}</button>
-          <button className="btn-primary" onClick={printAll} disabled={!list.length}>
-            <Printer size={14} /> {t("versements.printAll")}
-          </button>
+          {can("sales", "versementPrint") && (
+            <button className="btn-primary" onClick={printAll} disabled={!list.length}>
+              <Printer size={14} /> {t("versements.printAll")}
+            </button>
+          )}
         </>
       }
     >
@@ -481,9 +484,9 @@ function VersementHistory({ sale, showroom, onClose, onChanged }) {
                       <td className="p-2.5 text-text-muted">{versementObservation(p, sale, i18n.language) || "—"}</td>
                       <td className="p-2.5">
                         <ActionMenu items={[
-                          { label: t("common.print"), icon: Printer, onClick: () => printOne(p) },
-                          { label: t("common.edit"), icon: Pencil, onClick: () => setEdit({ ...p, paymentMethod: versementMethod(p, sale), date: toDateTimeLocal(p.date) }) },
-                          { label: t("common.delete"), icon: Trash2, danger: true, onClick: () => setDeleteId(p.id) },
+                          can("sales", "versementPrint") && { label: t("common.print"), icon: Printer, onClick: () => printOne(p) },
+                          can("sales", "versementEdit") && { label: t("common.edit"), icon: Pencil, onClick: () => setEdit({ ...p, paymentMethod: versementMethod(p, sale), date: toDateTimeLocal(p.date) }) },
+                          can("sales", "versementDelete") && { label: t("common.delete"), icon: Trash2, danger: true, onClick: () => setDeleteId(p.id) },
                         ]} />
                       </td>
                     </tr>
@@ -612,12 +615,12 @@ export default function Sales() {
   };
 
   const menuItems = (s) => [
-    { label: t("common.view"), icon: Eye, onClick: () => setViewItem(s) },
+    can("sales", "details") && { label: t("common.view"), icon: Eye, onClick: () => setViewItem(s) },
     can("sales", "edit") && { label: t("common.edit"), icon: Pencil, onClick: () => setEditItem(s) },
-    (can("sales", "edit") || can("payments", "create")) && s.amountRest > 0 && { label: t("versements.create"), icon: HandCoins, onClick: () => setVersementTarget(s) },
-    { label: t("versements.historyTitle"), icon: History, onClick: () => setHistoryTarget(s) },
+    can("sales", "versementCreate") && s.amountRest > 0 && { label: t("versements.create"), icon: HandCoins, onClick: () => setVersementTarget(s) },
+    can("sales", "versements") && { label: t("versements.historyTitle"), icon: History, onClick: () => setHistoryTarget(s) },
     can("sales", "print") && { label: t("print.printings"), icon: Printer, onClick: () => openPrintHub(s) },
-    can("sales", "print") && { label: t("email.action"), icon: Mail, onClick: () => openMail(s) },
+    can("sales", "email") && { label: t("email.action"), icon: Mail, onClick: () => openMail(s) },
     can("sales", "delete") && { label: t("common.delete"), icon: Trash2, danger: true, onClick: () => setDeleteId(s.id) },
   ];
 
@@ -835,9 +838,9 @@ export default function Sales() {
               </div>
             )}
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-              <button className="btn-ghost" onClick={() => { setHistoryTarget(viewItem); setViewItem(null); }}><History size={14} /> {t("versements.historyTitle")}</button>
-              <button className="btn-ghost" onClick={() => { openPrintHub(viewItem); setViewItem(null); }}><Printer size={14} /> {t("print.printings")}</button>
-              <button className="btn-ghost" onClick={() => { openMail(viewItem); setViewItem(null); }}><Mail size={14} /> {t("email.action")}</button>
+              {can("sales", "versements") && <button className="btn-ghost" onClick={() => { setHistoryTarget(viewItem); setViewItem(null); }}><History size={14} /> {t("versements.historyTitle")}</button>}
+              {can("sales", "print") && <button className="btn-ghost" onClick={() => { openPrintHub(viewItem); setViewItem(null); }}><Printer size={14} /> {t("print.printings")}</button>}
+              {can("sales", "email") && <button className="btn-ghost" onClick={() => { openMail(viewItem); setViewItem(null); }}><Mail size={14} /> {t("email.action")}</button>}
             </div>
           </div>
         )}
@@ -852,7 +855,8 @@ export default function Sales() {
             const sale = versementTarget;
             setVersementTarget(null);
             refetch();
-            setVersementPrompt({ sale, list: fresh.list });
+            if (can("sales", "versementPrint")) setVersementPrompt({ sale, list: fresh.list });
+            else toast(t("versements.created"));
           }}
         />
       )}

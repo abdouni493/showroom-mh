@@ -2,15 +2,15 @@ import { useState } from "react";
 import { Eye, Pencil, Trash2, Shield, Wallet, CalendarX, Banknote, HardHat, Phone, History } from "lucide-react";
 import { workersApi } from "../lib/api.js";
 import { useFetch } from "../hooks/useApi.js";
-import { SECTIONS, ACTIONS, useCan } from "../lib/permissions.js";
+import { useCan } from "../lib/permissions.js";
 import { Card, Badge, Modal, ConfirmModal, Field, EmptyState, SkeletonGrid, Toggle, AnimatedGrid, useToast } from "../components/ui.jsx";
 import PageHeader from "../components/PageHeader.jsx";
+import PermissionsEditor from "../components/PermissionsEditor.jsx";
 import ActionMenu from "../components/ActionMenu.jsx";
 import { formatAmount, formatDate, toDateInput, initials } from "../utils/format.js";
 import DateInput from "../components/DateInput.jsx";
 
 const PAY_LABELS = { MONTHLY: "Mensuel", DAILY: "Journalier", NONE: "Aucun" };
-const SECTION_LABELS = { dashboard: "Tableau de bord", showroom: "Showroom", purchase: "Achats", pos: "POS", proformas: "Factures proforma", sales: "Ventes", payments: "Paiements", settlements: "Règlements propriétaires", caisse: "Caisse (Dépôts/Retraits)", websiteSettings: "Site Web", websiteReservations: "Réservations Site", clients: "Clients", workers: "Employés", expenses: "Dépenses", reports: "Rapports", settings: "Paramètres" };
 const HISTORY_TABS = [
   { key: "ALL", label: "Tout" },
   { key: "payment", label: "Paiements" },
@@ -34,8 +34,6 @@ function workerHistory(w) {
   return list.sort((a, b) => String(b.item.date || "").localeCompare(String(a.item.date || "")) || (b.item.id || 0) - (a.item.id || 0));
 }
 
-const ACTION_LABELS = { view: "Voir", create: "Créer", edit: "Modifier", delete: "Supprimer", print: "Imprimer" };
-
 export default function Workers() {
   const can = useCan();
   const toast = useToast();
@@ -45,8 +43,6 @@ export default function Workers() {
   const [editId, setEditId] = useState(null);
   const [view, setView] = useState(null);
   const [permWorker, setPermWorker] = useState(null);
-  const [perms, setPerms] = useState({});
-  const [activeSection, setActiveSection] = useState(null);
   const [modalKind, setModalKind] = useState(null); // payment
   const [modalWorker, setModalWorker] = useState(null);
   const [modalData, setModalData] = useState({});
@@ -90,21 +86,14 @@ export default function Workers() {
     }
   };
 
-  const openPerms = (w) => {
-    setPermWorker(w);
-    setPerms(w.role?.permissions || {});
-    setActiveSection(null);
-  };
-  const togglePerm = (section, action) => {
-    setPerms((prev) => {
-      const sec = { ...(prev[section] || {}) };
-      sec[action] = !sec[action];
-      return { ...prev, [section]: sec };
-    });
-  };
-  const savePerms = async () => {
-    await workersApi.updatePermissions(permWorker.id, perms);
-    setPermWorker(null); refetch();
+  const savePerms = async (permissions) => {
+    try {
+      await workersApi.updatePermissions(permWorker.id, permissions);
+      toast("Permissions enregistrées.");
+      setPermWorker(null); refetch(); refetchRoles();
+    } catch (e) {
+      toast(e?.message || "Enregistrement des permissions impossible", "error");
+    }
   };
 
   const openModal = (kind, w) => {
@@ -224,13 +213,13 @@ export default function Workers() {
                   </div>
                 </div>
                 <ActionMenu items={[
-                  { label: "Voir", icon: Eye, onClick: () => setView(w) },
-                  { label: "Historique", icon: History, onClick: () => { setHistoryId(w.id); setHistoryTab("ALL"); } },
+                  can("workers", "details") && { label: "Voir", icon: Eye, onClick: () => setView(w) },
+                  can("workers", "history") && { label: "Historique", icon: History, onClick: () => { setHistoryId(w.id); setHistoryTab("ALL"); } },
                   can("workers", "edit") && { label: "Modifier", icon: Pencil, onClick: () => openEdit(w) },
-                  can("workers", "edit") && { label: "Permissions", icon: Shield, onClick: () => openPerms(w) },
-                  can("workers", "edit") && { label: "Acompte", icon: Wallet, onClick: () => openTransactionEditor("advance", w) },
-                  can("workers", "edit") && { label: "Absence", icon: CalendarX, onClick: () => openTransactionEditor("absence", w) },
-                  can("workers", "edit") && { label: "Paiement", icon: Banknote, onClick: () => openModal("payment", w) },
+                  can("workers", "permissions") && { label: "Permissions", icon: Shield, onClick: () => setPermWorker(w) },
+                  can("workers", "advance") && { label: "Acompte", icon: Wallet, onClick: () => openTransactionEditor("advance", w) },
+                  can("workers", "absence") && { label: "Absence", icon: CalendarX, onClick: () => openTransactionEditor("absence", w) },
+                  can("workers", "payment") && { label: "Paiement", icon: Banknote, onClick: () => openModal("payment", w) },
                   can("workers", "delete") && { label: "Supprimer", icon: Trash2, danger: true, onClick: () => requestDelete("worker", w.id, { hasAccount: !!w.authId, name: w.fullName }) },
                 ]} />
               </div>
@@ -258,7 +247,7 @@ export default function Workers() {
               <div>
                 <div className="flex items-center justify-between">
                   <span className="label-caps">Rôle</span>
-                  <button type="button" className="text-[0.6rem] text-red-400 hover:text-red-300 uppercase tracking-wider font-bold" onClick={() => setShowNewRole((s) => !s)}>+ Créer un rôle</button>
+                  {can("workers", "createRole") && <button type="button" className="text-[0.6rem] text-red-400 hover:text-red-300 uppercase tracking-wider font-bold" onClick={() => setShowNewRole((s) => !s)}>+ Créer un rôle</button>}
                 </div>
                 <select className="input" value={form.roleId || ""} onChange={(e) => setForm({ ...form, roleId: e.target.value })}>
                   <option value="">—</option>
@@ -305,7 +294,7 @@ export default function Workers() {
             <div className="space-y-3">
               <div className="flex items-center justify-between">
                 <h4 className="heading text-sm text-text-primary">Acomptes en attente</h4>
-                {can("workers", "edit") && <button type="button" className="text-[0.7rem] text-red-400 hover:text-red-300 uppercase tracking-wider font-bold" onClick={() => openTransactionEditor("advance", view)}>+ Ajouter</button>}
+                {can("workers", "advance") && <button type="button" className="text-[0.7rem] text-red-400 hover:text-red-300 uppercase tracking-wider font-bold" onClick={() => openTransactionEditor("advance", view)}>+ Ajouter</button>}
               </div>
               {payrollCalc(view).advances.length > 0 ? payrollCalc(view).advances.map((item) => (
                 <div key={item.id} className="flex items-center justify-between rounded-lg border border-red-600/10 bg-black/20 p-2.5">
@@ -314,8 +303,8 @@ export default function Workers() {
                     <p className="text-xs text-text-muted">{formatDate(item.date)}{item.description ? ` • ${item.description}` : ""}</p>
                   </div>
                   <div className="flex items-center gap-2">
-                    {can("workers", "edit") && <button type="button" className="rounded-full p-1.5 text-text-muted hover:bg-red-600/10 hover:text-red-400" onClick={() => openTransactionEditor("advance", view, item)}><Pencil size={14} /></button>}
-                    {can("workers", "delete") && <button type="button" className="rounded-full p-1.5 text-text-muted hover:bg-red-600/10 hover:text-red-400" onClick={() => requestDelete("advance", item.id)}><Trash2 size={14} /></button>}
+                    {can("workers", "lineEdit") && <button type="button" className="rounded-full p-1.5 text-text-muted hover:bg-red-600/10 hover:text-red-400" onClick={() => openTransactionEditor("advance", view, item)}><Pencil size={14} /></button>}
+                    {can("workers", "lineDelete") && <button type="button" className="rounded-full p-1.5 text-text-muted hover:bg-red-600/10 hover:text-red-400" onClick={() => requestDelete("advance", item.id)}><Trash2 size={14} /></button>}
                   </div>
                 </div>
               )) : <p className="text-sm text-text-muted">Aucun acompte en attente.</p>}
@@ -323,7 +312,7 @@ export default function Workers() {
             <div className="space-y-3">
               <div className="flex items-center justify-between">
                 <h4 className="heading text-sm text-text-primary">Absences en attente</h4>
-                {can("workers", "edit") && <button type="button" className="text-[0.7rem] text-red-400 hover:text-red-300 uppercase tracking-wider font-bold" onClick={() => openTransactionEditor("absence", view)}>+ Ajouter</button>}
+                {can("workers", "absence") && <button type="button" className="text-[0.7rem] text-red-400 hover:text-red-300 uppercase tracking-wider font-bold" onClick={() => openTransactionEditor("absence", view)}>+ Ajouter</button>}
               </div>
               {payrollCalc(view).absences.length > 0 ? payrollCalc(view).absences.map((item) => (
                 <div key={item.id} className="flex items-center justify-between rounded-lg border border-red-600/10 bg-black/20 p-2.5">
@@ -332,8 +321,8 @@ export default function Workers() {
                     <p className="text-xs text-text-muted">{formatDate(item.date)}{item.description ? ` • ${item.description}` : ""}</p>
                   </div>
                   <div className="flex items-center gap-2">
-                    {can("workers", "edit") && <button type="button" className="rounded-full p-1.5 text-text-muted hover:bg-red-600/10 hover:text-red-400" onClick={() => openTransactionEditor("absence", view, item)}><Pencil size={14} /></button>}
-                    {can("workers", "delete") && <button type="button" className="rounded-full p-1.5 text-text-muted hover:bg-red-600/10 hover:text-red-400" onClick={() => requestDelete("absence", item.id)}><Trash2 size={14} /></button>}
+                    {can("workers", "lineEdit") && <button type="button" className="rounded-full p-1.5 text-text-muted hover:bg-red-600/10 hover:text-red-400" onClick={() => openTransactionEditor("absence", view, item)}><Pencil size={14} /></button>}
+                    {can("workers", "lineDelete") && <button type="button" className="rounded-full p-1.5 text-text-muted hover:bg-red-600/10 hover:text-red-400" onClick={() => requestDelete("absence", item.id)}><Trash2 size={14} /></button>}
                   </div>
                 </div>
               )) : <p className="text-sm text-text-muted">Aucune absence en attente.</p>}
@@ -360,11 +349,11 @@ export default function Workers() {
                   <button key={tb.key} className={`chip ${historyTab === tb.key ? "chip-active" : ""}`} onClick={() => setHistoryTab(tb.key)}>{tb.label}</button>
                 ))}
               </div>
-              {can("workers", "edit") && (
+              {(can("workers", "advance") || can("workers", "absence") || can("workers", "payment")) && (
                 <div className="flex gap-2 flex-wrap">
-                  <button type="button" className="btn-ghost text-xs py-1.5" onClick={() => openTransactionEditor("advance", historyWorker)}><Wallet size={13} /> Acompte</button>
-                  <button type="button" className="btn-ghost text-xs py-1.5" onClick={() => openTransactionEditor("absence", historyWorker)}><CalendarX size={13} /> Absence</button>
-                  <button type="button" className="btn-ghost text-xs py-1.5" onClick={() => openModal("payment", historyWorker)}><Banknote size={13} /> Paiement</button>
+                  {can("workers", "advance") && <button type="button" className="btn-ghost text-xs py-1.5" onClick={() => openTransactionEditor("advance", historyWorker)}><Wallet size={13} /> Acompte</button>}
+                  {can("workers", "absence") && <button type="button" className="btn-ghost text-xs py-1.5" onClick={() => openTransactionEditor("absence", historyWorker)}><CalendarX size={13} /> Absence</button>}
+                  {can("workers", "payment") && <button type="button" className="btn-ghost text-xs py-1.5" onClick={() => openModal("payment", historyWorker)}><Banknote size={13} /> Paiement</button>}
                 </div>
               )}
             </div>
@@ -398,8 +387,8 @@ export default function Workers() {
                           </td>
                           <td className="p-2.5">
                             <div className="flex items-center gap-1 justify-end">
-                              {can("workers", "edit") && <button type="button" title="Modifier" className="rounded-full p-1.5 text-text-muted hover:bg-red-600/10 hover:text-red-400" onClick={() => openTransactionEditor(kind, historyWorker, item)}><Pencil size={14} /></button>}
-                              {can("workers", "delete") && <button type="button" title="Supprimer" className="rounded-full p-1.5 text-text-muted hover:bg-red-600/10 hover:text-red-400" onClick={() => requestDelete(kind, item.id)}><Trash2 size={14} /></button>}
+                              {can("workers", "lineEdit") && <button type="button" title="Modifier" className="rounded-full p-1.5 text-text-muted hover:bg-red-600/10 hover:text-red-400" onClick={() => openTransactionEditor(kind, historyWorker, item)}><Pencil size={14} /></button>}
+                              {can("workers", "lineDelete") && <button type="button" title="Supprimer" className="rounded-full p-1.5 text-text-muted hover:bg-red-600/10 hover:text-red-400" onClick={() => requestDelete(kind, item.id)}><Trash2 size={14} /></button>}
                             </div>
                           </td>
                         </tr>
@@ -414,39 +403,12 @@ export default function Workers() {
       </Modal>
 
       {/* Permissions */}
-      <Modal open={!!permWorker} onClose={() => setPermWorker(null)} title={`Permissions — ${permWorker?.fullName || ""}`} size="lg"
-        footer={<><button className="btn-ghost" onClick={() => setPermWorker(null)}>Annuler</button><button className="btn-primary" onClick={savePerms}>Enregistrer les permissions</button></>}>
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <div className="space-y-1 max-h-80 overflow-y-auto pr-2">
-            {SECTIONS.map((s) => {
-              const enabled = perms[s] && Object.values(perms[s]).some(Boolean);
-              return (
-                <button key={s} onClick={() => setActiveSection(s)} className={`w-full flex items-center justify-between px-3 py-2 rounded-lg text-sm transition ${activeSection === s ? "bg-red-600/15 text-text-primary" : "text-text-muted hover:bg-red-600/8"}`}>
-                  <span>{SECTION_LABELS[s]}</span>
-                  {enabled && <Badge color="success">Actif</Badge>}
-                </button>
-              );
-            })}
-          </div>
-          <div className="glass-card p-4">
-            {activeSection ? (
-              <>
-                <h4 className="heading text-xs text-text-primary mb-3">{SECTION_LABELS[activeSection]}</h4>
-                <div className="space-y-2">
-                  {ACTIONS.map((a) => (
-                    <label key={a} className="flex items-center gap-2.5 cursor-pointer">
-                      <button type="button" onClick={() => togglePerm(activeSection, a)} className={`w-5 h-5 rounded-md flex items-center justify-center border ${perms[activeSection]?.[a] ? "bg-red-600 border-red-600" : "border-white/20"}`}>{perms[activeSection]?.[a] && <span className="text-white text-xs">✓</span>}</button>
-                      <span className="text-sm text-text-primary">{ACTION_LABELS[a]}</span>
-                    </label>
-                  ))}
-                </div>
-              </>
-            ) : (
-              <p className="text-text-muted text-sm">Sélectionnez une section à gauche.</p>
-            )}
-          </div>
-        </div>
-      </Modal>
+      <PermissionsEditor
+        worker={permWorker}
+        sharedWith={(workers || []).filter((w) => permWorker?.role && w.role?.id === permWorker.role.id && w.id !== permWorker.id)}
+        onClose={() => setPermWorker(null)}
+        onSave={savePerms}
+      />
 
       {/* Advance / Absence / Payment */}
       <Modal open={!!modalKind} onClose={() => setModalKind(null)}

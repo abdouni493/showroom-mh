@@ -31,7 +31,7 @@ function Offers() {
               <Badge color={c.hidden ? "muted" : "success"}>{c.hidden ? "Masqué" : "Visible"}</Badge>
             </div>
             <p className="text-lg font-black text-emerald-400 mb-3">{formatAmount(c.price)}</p>
-            {can("websiteSettings", "edit") && (
+            {can("websiteSettings", "visibility") && (
               <button className={c.hidden ? "btn-primary w-full text-xs" : "btn-ghost w-full text-xs"} onClick={() => toggle(c.id, c.hidden)}>
                 {c.hidden ? <><Eye size={14} /> Afficher</> : <><EyeOff size={14} /> Masquer</>}
               </button>
@@ -62,7 +62,7 @@ function SpecialOffers() {
 
   return (
     <div>
-      {can("websiteSettings", "create") && <button className="btn-primary mb-5" onClick={() => setShow(true)}><Plus size={14} /> Créer une offre spéciale</button>}
+      {can("websiteSettings", "offerCreate") && <button className="btn-primary mb-5" onClick={() => setShow(true)}><Plus size={14} /> Créer une offre spéciale</button>}
       {loading ? <SkeletonGrid /> : !offers?.length ? <EmptyState icon={Tag} message="Aucune offre spéciale" /> : (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
           {offers.map((o) => {
@@ -82,12 +82,12 @@ function SpecialOffers() {
                     <Badge color={o.hidden ? "muted" : "success"}>{o.hidden ? "Masquée" : "Visible"}</Badge>
                   </div>
                   <div className="flex gap-2 mt-2">
-                    {can("websiteSettings", "edit") && (
+                    {can("websiteSettings", "visibility") && (
                       <button className={o.hidden ? "btn-primary flex-1 text-xs" : "btn-ghost flex-1 text-xs"} onClick={() => toggleHide(o.carId, o.hidden)}>
                         {o.hidden ? <><Eye size={13} /> Afficher</> : <><EyeOff size={13} /> Masquer</>}
                       </button>
                     )}
-                    {can("websiteSettings", "delete") && <button className="btn-ghost text-xs px-3" onClick={() => remove(o.id)}><Trash2 size={13} /></button>}
+                    {can("websiteSettings", "offerDelete") && <button className="btn-ghost text-xs px-3" onClick={() => remove(o.id)}><Trash2 size={13} /></button>}
                   </div>
                 </div>
               </Card>
@@ -135,7 +135,7 @@ function Contacts() {
           <Field key={f} label={l}><input className="input" value={c[f] || ""} onChange={(e) => setC({ ...c, [f]: e.target.value })} /></Field>
         ))}
       </div>
-      <div className="flex items-center gap-3 mt-5">{can("websiteSettings", "edit") && <button className="btn-primary" onClick={save}>Enregistrer</button>}{msg && <span className="text-emerald-400 text-sm">{msg}</span>}</div>
+      <div className="flex items-center gap-3 mt-5">{can("websiteSettings", "contacts") && <button className="btn-primary" onClick={save}>Enregistrer</button>}{msg && <span className="text-emerald-400 text-sm">{msg}</span>}</div>
     </Card>
   );
 }

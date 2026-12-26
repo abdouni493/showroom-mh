@@ -26,7 +26,7 @@ export default function POS() {
   const openPrint = usePrintDialog();
   const [proformaCar, setProformaCar] = useState(null);
   const [createdProforma, setCreatedProforma] = useState(null);
-  const canProforma = can("pos", "create") || can("proformas", "create");
+  const canProforma = can("pos", "proforma");
   const printProforma = (p) => openPrint((lang) => (
     <FactureDocument sale={p} showroom={settings} lang={lang} proforma invoiceNumber={p.reference} />
   ));
@@ -86,14 +86,14 @@ export default function POS() {
                 <div className="mt-auto pt-3">
                   <p className="text-xl font-black text-emerald-400 mb-2">{formatAmount(car.purchase?.sellingPrice)}</p>
                   <div className="grid grid-cols-2 gap-2">
-                    {can("pos", "create") && (
+                    {can("pos", "sell") && (
                       <button className="btn-primary text-xs justify-center" onClick={() => setSelling(car)}>
                         <ShoppingCart size={13} /> {t("pos.sell")}
                       </button>
                     )}
                     {canProforma && (
                       <button
-                        className={`btn-ghost text-xs justify-center !border-amber-500/40 !text-amber-300 hover:!bg-amber-500/10 ${can("pos", "create") ? "" : "col-span-2"}`}
+                        className={`btn-ghost text-xs justify-center !border-amber-500/40 !text-amber-300 hover:!bg-amber-500/10 ${can("pos", "sell") ? "" : "col-span-2"}`}
                         onClick={() => setProformaCar(car)}
                       >
                         <FileText size={13} /> {t("proforma.short")}
@@ -146,10 +146,14 @@ export default function POS() {
         size="sm"
         footer={
           <>
-            <button className="btn-ghost" onClick={() => { setCreatedProforma(null); navigate("/app/proformas"); }}>{t("proforma.openHistory")}</button>
-            <button className="btn-primary" onClick={() => { const p = createdProforma; setCreatedProforma(null); printProforma(p); }}>
-              <FileText size={15} /> {t("proforma.printNow")}
-            </button>
+            {can("proformas", "view") && <button className="btn-ghost" onClick={() => { setCreatedProforma(null); navigate("/app/proformas"); }}>{t("proforma.openHistory")}</button>}
+            {can("pos", "printProforma") ? (
+              <button className="btn-primary" onClick={() => { const p = createdProforma; setCreatedProforma(null); printProforma(p); }}>
+                <FileText size={15} /> {t("proforma.printNow")}
+              </button>
+            ) : (
+              <button className="btn-primary" onClick={() => setCreatedProforma(null)}>{t("common.close")}</button>
+            )}
           </>
         }
       >

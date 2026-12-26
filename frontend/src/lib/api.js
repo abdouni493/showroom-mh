@@ -1732,10 +1732,24 @@ export const workersApi = {
     throw error;
   },
   async updatePermissions(workerId, permissions) {
-    const { data: worker } = await supabase.from("workers").select("role_id").eq("id", workerId).single();
-    if (worker?.role_id) {
-      await supabase.from("worker_roles").update({ permissions }).eq("id", worker.role_id);
+    const { data: worker, error } = await supabase.from("workers").select("role_id, full_name").eq("id", workerId).single();
+    if (error) throw error;
+    if (worker.role_id) {
+      // A refused update returns no row instead of an error: check it.
+      const { data, error: upError } = await supabase
+        .from("worker_roles").update({ permissions }).eq("id", worker.role_id).select("id");
+      if (upError) throw upError;
+      if (!data?.length) throw new Error("Permission refusée : modification du rôle");
+      return;
     }
+    // Permissions live on the role: a worker without one gets his own.
+    const { data: role, error: roleError } = await supabase
+      .from("worker_roles").insert({ name: `${worker.full_name} (n°${workerId})`, permissions }).select("id").single();
+    if (roleError) throw roleError;
+    const { data: linked, error: linkError } = await supabase
+      .from("workers").update({ role_id: role.id }).eq("id", workerId).select("id");
+    if (linkError) throw linkError;
+    if (!linked?.length) throw new Error("Permission refusée : modification de l'employé");
   },
   async addAdvance(workerId, payload) {
     const { error } = await supabase.from("worker_advances").insert({

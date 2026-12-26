@@ -64,7 +64,7 @@ export default function Settings() {
       <PageHeader title="Paramètres" />
 
       <div className="flex gap-2 mb-6 flex-wrap">
-        {TABS.map((tb) => (
+        {TABS.filter((tb) => tb.key !== "database" || can("settings", "backup")).map((tb) => (
           <motion.button
             key={tb.key}
             whileTap={{ scale: 0.96 }}
@@ -104,7 +104,7 @@ export default function Settings() {
             <Field label="Article"><input className="input" value={form.article || ""} onChange={(e) => setForm({ ...form, article: e.target.value })} /></Field>
             <Field label="RC"><input className="input" value={form.rc || ""} onChange={(e) => setForm({ ...form, rc: e.target.value })} /></Field>
           </div>
-          {can("settings", "edit") && <button className="btn-primary mt-5" onClick={saveShowroom}>Enregistrer</button>}
+          {can("settings", "showroom") && <button className="btn-primary mt-5" onClick={saveShowroom}>Enregistrer</button>}
         </Card>
       )}
 
@@ -119,7 +119,7 @@ export default function Settings() {
               <Field label="Confirmer"><input className="input" type="password" value={account.confirm} onChange={(e) => setAccount({ ...account, confirm: e.target.value })} /></Field>
             </div>
           </div>
-          <button className="btn-primary mt-5" onClick={saveAccount}>Enregistrer</button>
+          {can("settings", "account") && <button className="btn-primary mt-5" onClick={saveAccount}>Enregistrer</button>}
         </Card>
       )}
 

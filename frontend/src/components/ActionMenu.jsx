@@ -73,6 +73,9 @@ export default function ActionMenu({ items }) {
     };
   }, [open]);
 
+  // Nothing allowed on this row: no empty menu.
+  if (list.length === 0) return null;
+
   return (
     <>
       <button

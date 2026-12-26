@@ -68,10 +68,10 @@ export default function WebsiteReservations() {
                 </div>
                 <p className="text-xs text-text-muted my-2">{r.car?.brand} {r.car?.model} · {r.car?.plate}</p>
                 <p className="text-xs text-text-muted">{formatDate(r.createdAt)}</p>
-                {r.status === "PENDING" && can("websiteReservations", "edit") && (
+                {r.status === "PENDING" && (can("websiteReservations", "accept") || can("websiteReservations", "cancel")) && (
                   <div className="flex gap-2 mt-3">
-                    <button className="btn-primary text-xs py-1.5 flex-1" onClick={() => setStatus(r.id, "ACCEPTED")}><Check size={13} /> Accepter</button>
-                    <button className="btn-ghost text-xs py-1.5 flex-1" onClick={() => setStatus(r.id, "CANCELLED")}><X size={13} /> Annuler</button>
+                    {can("websiteReservations", "accept") && <button className="btn-primary text-xs py-1.5 flex-1" onClick={() => setStatus(r.id, "ACCEPTED")}><Check size={13} /> Accepter</button>}
+                    {can("websiteReservations", "cancel") && <button className="btn-ghost text-xs py-1.5 flex-1" onClick={() => setStatus(r.id, "CANCELLED")}><X size={13} /> Annuler</button>}
                   </div>
                 )}
               </div>

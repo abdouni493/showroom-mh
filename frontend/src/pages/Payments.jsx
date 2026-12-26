@@ -93,7 +93,7 @@ export default function Payments() {
                 <p className="text-lg font-black text-emerald-400">{formatAmount(p.amount)}</p>
               </div>
               <ActionMenu items={[
-                { label: t("common.view"), icon: Eye, onClick: () => setViewItem(p) },
+                can("payments", "details") && { label: t("common.view"), icon: Eye, onClick: () => setViewItem(p) },
                 can("payments", "print") && { label: t("common.print"), icon: Printer, onClick: () => doPrint(p) },
                 can("payments", "edit") && { label: t("common.edit"), icon: Pencil, onClick: () => setEditItem({ ...p }) },
                 can("payments", "delete") && { label: t("common.delete"), icon: Trash2, danger: true, onClick: () => setDeleteId(p.id) },

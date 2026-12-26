@@ -39,9 +39,9 @@ export default function Proformas() {
   const [deleteItem, setDeleteItem] = useState(null);
   const [deleting, setDeleting] = useState(false);
 
-  const canEdit = can("proformas", "edit") || can("pos", "edit");
+  const canEdit = can("proformas", "edit");
   const canDelete = can("proformas", "delete");
-  const canPrint = can("proformas", "print") || can("proformas", "view");
+  const canPrint = can("proformas", "print");
 
   const q = search.trim().toLowerCase();
   const list = (proformas || []).filter((p) => !q || [
@@ -77,7 +77,7 @@ export default function Proformas() {
   };
 
   const menuItems = (p) => [
-    { label: t("common.view"), icon: Eye, onClick: () => setViewItem(p) },
+    can("proformas", "details") && { label: t("common.view"), icon: Eye, onClick: () => setViewItem(p) },
     canEdit && { label: t("common.edit"), icon: Pencil, onClick: () => setEditItem(p) },
     canPrint && { label: t("proforma.print"), icon: Printer, onClick: () => print(p) },
     canDelete && { label: t("common.delete"), icon: Trash2, danger: true, onClick: () => setDeleteItem(p) },
@@ -86,7 +86,7 @@ export default function Proformas() {
   return (
     <div>
       <PageHeader title={t("proforma.historyTitle")}>
-        {(can("pos", "create") || can("proformas", "create")) && (
+        {can("proformas", "create") && can("pos", "view") && can("pos", "proforma") && (
           <Link to="/app/pos" className="btn-primary text-sm"><Plus size={15} /> {t("proforma.newFromPos")}</Link>
         )}
       </PageHeader>

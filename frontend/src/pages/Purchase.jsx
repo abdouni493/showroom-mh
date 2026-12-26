@@ -104,7 +104,7 @@ function PurchaseForm({ onClose, onSaved, editTarget }) {
   // Removing a colour is list maintenance, not a change to any vehicle: the
   // cars that already use it keep their colour. Gated on the same permission
   // the database policy checks, so the button never fails silently.
-  const canEditColors = can("purchase", "delete");
+  const canEditColors = can("purchase", "deleteColor");
   const deleteColor = async (option) => {
     await carsApi.deleteColor(option.id);
     setColors((list) => list.filter((c) => c.id !== option.id));
@@ -577,10 +577,10 @@ export default function Purchase() {
   };
 
   const menuItems = (p) => [
-    { label: t("common.view"), icon: Eye, onClick: () => setViewItem(p) },
+    can("purchase", "details") && { label: t("common.view"), icon: Eye, onClick: () => setViewItem(p) },
     can("purchase", "edit") && { label: t("common.edit"), icon: Pencil, onClick: () => setEditItem(p) },
     can("purchase", "print") && { label: t("print.printings"), icon: Printer, onClick: () => setPrintTarget(p) },
-    can("purchase", "edit") && p.amountRest > 0 && { label: t("common.payDebt"), icon: Wallet, onClick: () => { setPayTarget(p); setPayAmount(String(p.amountRest)); } },
+    can("purchase", "pay") && p.amountRest > 0 && { label: t("common.payDebt"), icon: Wallet, onClick: () => { setPayTarget(p); setPayAmount(String(p.amountRest)); } },
     can("purchase", "delete") && { label: t("common.delete"), icon: Trash2, danger: true, onClick: () => setDeleteId(p.id) },
   ];
 
@@ -748,7 +748,7 @@ export default function Purchase() {
                 </div>
               </div>
             )}
-            <button className="btn-ghost w-full" onClick={() => { setPrintTarget(viewItem); setViewItem(null); }}><Printer size={14} /> {t("print.printings")}</button>
+            {can("purchase", "print") && <button className="btn-ghost w-full" onClick={() => { setPrintTarget(viewItem); setViewItem(null); }}><Printer size={14} /> {t("print.printings")}</button>}
           </div>
         )}
       </Modal>

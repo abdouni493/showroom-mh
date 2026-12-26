@@ -203,15 +203,13 @@ export default function Clients({ mode = "buyers" }) {
   const [settleTarget, setSettleTarget] = useState(null); // the pending sale being settled
   const [printSettlement, setPrintSettlement] = useState(null);
 
-  // Owner règlements live on the Fournisseurs page: its own permission section
-  // or the dedicated "settlements" one both allow creating them.
-  const canSettle = can("settlements", "create") || can("suppliers", "create");
+  const canSettle = can("suppliers", "settle");
   const pendingOf = (clientId) => (pendingMap || {})[clientId] || [];
   const pendingTotal = Object.values(pendingMap || {}).reduce((a, list) => a + list.length, 0);
 
   // Arriving from the dashboard / top bar alert: open the first owner to settle.
   useEffect(() => {
-    if (!isOwners || params.get("settle") !== "1" || !pendingMap) return;
+    if (!isOwners || !canSettle || params.get("settle") !== "1" || !pendingMap) return;
     const firstId = Object.keys(pendingMap)[0];
     if (firstId && allClients) {
       const c = allClients.find((x) => String(x.id) === String(firstId));
@@ -259,7 +257,7 @@ export default function Clients({ mode = "buyers" }) {
     refetchPending();
     refreshSettlements();
     refetch();
-    setPrintSettlement(created);
+    if (can("suppliers", "printSettlement")) setPrintSettlement(created);
   };
 
   const settlementDocs = (st) =>
@@ -276,9 +274,9 @@ export default function Clients({ mode = "buyers" }) {
       : [];
 
   const menuItems = (c) => [
-    { label: t("common.view"), icon: Eye, onClick: () => setView(c) },
+    can(section, "details") && { label: t("common.view"), icon: Eye, onClick: () => setView(c) },
     can(section, "edit") && { label: t("common.edit"), icon: Pencil, onClick: () => openEdit(c) },
-    { label: t("common.history"), icon: History, onClick: () => openHistory(c) },
+    can(section, "history") && { label: t("common.history"), icon: History, onClick: () => openHistory(c) },
     // Only the owners who left a vehicle at the showroom can be settled.
     isOwners && (c.hasDepositCars || pendingOf(c.id).length > 0) && canSettle && {
       label: t("settlements.action"),
@@ -307,7 +305,8 @@ export default function Clients({ mode = "buyers" }) {
                   return (
                     <button
                       key={clientId}
-                      onClick={() => setSettleClient(c)}
+                      onClick={() => canSettle && setSettleClient(c)}
+                      disabled={!canSettle}
                       className="flex items-center gap-2 px-3 py-1.5 rounded-xl border border-amber-500/40 bg-amber-500/10 text-xs font-bold text-amber-400 hover:bg-amber-500/20 transition"
                     >
                       {c.firstName} {c.lastName}
@@ -489,12 +488,14 @@ export default function Clients({ mode = "buyers" }) {
                   </div>
                   <div className="text-right rtl:text-left shrink-0">
                     <p className="text-sm font-black text-emerald-400">{formatAmount(st.ownerAmount)}</p>
-                    <button
-                      className="text-[0.65rem] text-red-400 hover:text-red-300 font-bold uppercase tracking-wider flex items-center gap-1"
-                      onClick={() => setPrintSettlement(st)}
-                    >
-                      <Printer size={11} /> {t("common.print")}
-                    </button>
+                    {can("suppliers", "printSettlement") && (
+                      <button
+                        className="text-[0.65rem] text-red-400 hover:text-red-300 font-bold uppercase tracking-wider flex items-center gap-1"
+                        onClick={() => setPrintSettlement(st)}
+                      >
+                        <Printer size={11} /> {t("common.print")}
+                      </button>
+                    )}
                   </div>
                 </div>
               ))}

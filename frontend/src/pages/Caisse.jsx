@@ -384,7 +384,7 @@ export default function Caisse() {
   return (
     <div>
       <PageHeader title={t("nav.caisse")} subtitle={t("caisse.subtitle")}>
-        {can("caisse", "print") && (
+        {can("caisse", "printPeriod") && (
           <motion.button className="btn-ghost" onClick={printCurrent} whileHover={{ scale: 1.03 }} whileTap={{ scale: 0.97 }}>
             <Printer size={16} /> {t("caisse.printPeriod")}
           </motion.button>
@@ -501,10 +501,10 @@ export default function Caisse() {
             />
           </div>
         )}
-        {!showGains && !showNet && can("caisse", "create") && (
+        {!showGains && !showNet && (can("caisse", "deposit") || can("caisse", "withdrawal")) && (
           <div className="flex gap-2">
-            <button className="btn-ghost text-xs" onClick={() => openNew("DEPOSIT")}><ArrowDownCircle size={14} /> {t("caisse.newDeposit")}</button>
-            <button className="btn-ghost text-xs" onClick={() => openNew("WITHDRAWAL")}><ArrowUpCircle size={14} /> {t("caisse.newWithdrawal")}</button>
+            {can("caisse", "deposit") && <button className="btn-ghost text-xs" onClick={() => openNew("DEPOSIT")}><ArrowDownCircle size={14} /> {t("caisse.newDeposit")}</button>}
+            {can("caisse", "withdrawal") && <button className="btn-ghost text-xs" onClick={() => openNew("WITHDRAWAL")}><ArrowUpCircle size={14} /> {t("caisse.newWithdrawal")}</button>}
           </div>
         )}
       </div>
@@ -518,7 +518,7 @@ export default function Caisse() {
             gains={periodGains}
             expenses={expenseEntries}
             periodLabel={periodLabel}
-            onOpenGain={setViewGain}
+            onOpenGain={can("caisse", "details") ? setViewGain : null}
             onEditEntry={can("caisse", "edit") ? (e) => setEditLine({ kind: "entry", entry: e }) : null}
           />
         )
@@ -588,9 +588,9 @@ export default function Caisse() {
                         </td>
                         <td className="p-3">
                           <ActionMenu items={[
-                            { label: t("common.view"), icon: Eye, onClick: () => setViewGain(g) },
+                            can("caisse", "details") && { label: t("common.view"), icon: Eye, onClick: () => setViewGain(g) },
                             can("caisse", "print") && { label: t("common.print"), icon: Printer, onClick: () => printGain(g) },
-                            can("caisse", "edit") && { label: t("common.edit"), icon: Pencil, onClick: () => setEditLine({ kind: "gain", gain: g }) },
+                            can("caisse", "editGain") && { label: t("common.edit"), icon: Pencil, onClick: () => setEditLine({ kind: "gain", gain: g }) },
                           ]} />
                         </td>
                       </motion.tr>
@@ -643,7 +643,7 @@ export default function Caisse() {
                     </td>
                     <td className="p-3">
                       <ActionMenu items={[
-                        { label: t("common.view"), icon: Eye, onClick: () => setViewItem(e) },
+                        can("caisse", "details") && { label: t("common.view"), icon: Eye, onClick: () => setViewItem(e) },
                         isCash && can("caisse", "print") && { label: t("common.print"), icon: Printer, onClick: () => printCash(rawId) },
                         can("caisse", "edit") && {
                           label: t("common.edit"), icon: Pencil,
@@ -820,7 +820,8 @@ function NetView({ t, totals, gains, expenses, periodLabel, onOpenGain, onEditEn
             ) : gains.map((g) => (
               <button
                 key={g.id}
-                onClick={() => onOpenGain(g)}
+                onClick={() => onOpenGain?.(g)}
+                disabled={!onOpenGain}
                 className="w-full text-left rtl:text-right flex justify-between items-center gap-3 px-4 py-2.5 border-b border-red-600/10 hover:bg-red-600/8 transition"
               >
                 <span className="min-w-0">

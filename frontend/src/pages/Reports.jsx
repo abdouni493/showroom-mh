@@ -660,7 +660,7 @@ export default function Reports() {
     <div>
       <div className="no-print">
         <PageHeader title="Rapports" subtitle="Toutes les activités du showroom sur une période, partie par partie">
-          {report && can("reports", "print") && (
+          {report && can("reports", "printAll") && (
             <motion.button className="btn-ghost" onClick={printAll} whileHover={{ scale: 1.03 }} whileTap={{ scale: 0.97 }}>
               <FileText size={16} /> Imprimer tout le rapport
             </motion.button>
@@ -709,7 +709,7 @@ export default function Reports() {
 
           {parts.map((part) =>
             part.id === "synthese" ? (
-              <Section key={part.id} title={part.title} onPrint={can("reports", "print") ? () => printPart(part) : undefined}>
+              <Section key={part.id} title={part.title} onPrint={can("reports", "printPart") ? () => printPart(part) : undefined}>
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
                   {[
                     ["Ventes", `${report.synthese.totalSalesCount} op.`, money(report.synthese.totalSalesAmount), "text-emerald-400"],
@@ -738,9 +738,9 @@ export default function Reports() {
                 key={part.id}
                 title={part.title}
                 count={part.rows?.length || 0}
-                onPrint={can("reports", "print") ? () => printPart(part) : undefined}
+                onPrint={can("reports", "printPart") ? () => printPart(part) : undefined}
               >
-                <DataBlock cols={part.cols} rows={part.rows} view={view} onRow={part.onRow} />
+                <DataBlock cols={part.cols} rows={part.rows} view={view} onRow={can("reports", "details") ? part.onRow : undefined} />
               </Section>
             )
           )}
