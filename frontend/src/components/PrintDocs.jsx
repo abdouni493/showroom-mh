@@ -3,7 +3,6 @@ import {
   sheetStyle, tr, isAr, Frame, Row, Header, TitleBar,
   ClientBlock, CarBlock, InspectionBlock, Signatures, Footer,
 } from "./PrintTemplates.jsx";
-import { PrintLogo } from "./AnimatedLogo.jsx";
 import { formatAmount, formatDate, formatDateTime } from "../utils/format.js";
 import { numberToWords } from "../utils/numberToWords.js";
 import { paymentMethodLabel, versementMethod, versementObservation } from "./PaymentMethodSelect.jsx";
@@ -15,7 +14,7 @@ import { paymentMethodLabel, versementMethod, versementObservation } from "./Pay
  *   BonEntree        Bon d'entrée + rapport d'inspection (date/heure au choix)
  *   EngagementDepot  Contrat de dépôt — عقد ايداع السيارات
  *   ReceptionForm    Formulaire réception véhicule (date/heure au choix)
- *   FicheTechnique   Fiche technique (prix de vente modifiable)
+ *   FicheTechnique   Fiche technique (affichage pare-brise)
  *   BonVersement     Bon de versement (encaissement sur une vente)
  *   BonEntreeSortie  Bon de sortie du véhicule (date/heure au choix)
  *   FactureDocument  Facture proforma & facture finale
@@ -75,22 +74,12 @@ const D = {
     handedTo: "À (M. / Mme)",
     phoneNo: "N° de téléphone",
     // Fiche technique
-    ficheTitle: "Fiche Technique",
-    specification: "Spécification",
-    engine: "Moteur",
-    power: "Puissance",
+    ficheThanks: "Merci pour votre confiance",
+    motorisation: "Motorisation",
+    horsepower: "CH",
     gearboxSpec: "Boîte",
     fuel: "Carburant",
-    transmission: "Transmission",
-    consumption: "Consommation",
-    wheelbase: "Empattement",
-    trunk: "Volume coffre",
-    weight: "Poids à vide",
-    tank: "Capacité réservoir",
-    dimensions: "Dimensions (L x l x H)",
-    seatsSpec: "Nombre de places",
     mileageSpec: "Kilométrage",
-    priceLabel: "Prix",
     // Bon de versement
     versementTitle: "Bon de Versement",
     versementExtra: "Encaissement sur vente de véhicule",
@@ -234,22 +223,12 @@ const D = {
     exitDate: "تاريخ الخروج",
     handedTo: "إلى السيد(ة)",
     phoneNo: "رقم الهاتف",
-    ficheTitle: "البطاقة التقنية",
-    specification: "المواصفات",
-    engine: "المحرك",
-    power: "القوة",
+    ficheThanks: "شكراً لثقتكم",
+    motorisation: "المحرك",
+    horsepower: "CH",
     gearboxSpec: "علبة السرعة",
     fuel: "الوقود",
-    transmission: "ناقل الحركة",
-    consumption: "الاستهلاك",
-    wheelbase: "قاعدة العجلات",
-    trunk: "حجم الصندوق",
-    weight: "الوزن الفارغ",
-    tank: "سعة الخزان",
-    dimensions: "الأبعاد (ط × ع × ا)",
-    seatsSpec: "عدد المقاعد",
     mileageSpec: "المسافة المقطوعة",
-    priceLabel: "السعر",
     versementTitle: "وصل دفع",
     versementExtra: "تحصيل على بيع مركبة",
     saleRef: "البيع رقم",
@@ -681,182 +660,133 @@ export function ReceptionForm({ purchase, showroom, lang = "fr", dateTime, recei
 }
 
 // ============================================================================
-// 4. FICHE TECHNIQUE — branded spec sheet with an editable price
-//    Same paper as every other document of the set (showroom header, title
-//    band, framed blocks, footer), no vehicle photo, and every piece of
-//    information set large and bold so the sheet reads from a distance on the
-//    windscreen of the vehicle. Printed as ONE full A4 page: the sheet is a
-//    flex column that stretches to the whole printable height
-//    (sheetStyle(lang, true)); printNode() scales it down if a very long
-//    description ever pushes it past a single page.
+// 4. FICHE TECHNIQUE — windscreen sheet, ONE full A4 page
+//    Rounded double border, car silhouette over the showroom name, six big
+//    "label : value" lines, and a thank-you panel at the bottom.
 // ============================================================================
-// Windscreen-style masthead for the fiche technique: the logo centered at the
-// top with the showroom name split around it — the first word big on the left,
-// the second word just as big on the right. No legal block, contact lines or
-// description here: the fiche is a display sheet, not an administrative one.
-function FicheHeader({ showroom, lang }) {
-  const name = (showroom?.name || "MHD AUTO").trim();
-  const parts = name.split(/\s+/).filter(Boolean);
-  const first = parts.shift() || "";
-  const second = parts.join(" ");
-  const word = {
-    flex: "1 1 0", minWidth: 0, fontWeight: 900, fontStyle: "italic", fontSize: 46,
-    lineHeight: 1, textTransform: "uppercase", color: ACCENT, letterSpacing: "0.02em",
-    whiteSpace: "nowrap", ...ltr,
-  };
+// Largest font size (≤ max) at which `text` fits in `width` px on one line.
+let fitCtx = null;
+function fitFont(text, width, max, { lang = "fr", weight = 700, italic = false } = {}) {
+  fitCtx = fitCtx || document.createElement("canvas").getContext("2d");
+  fitCtx.font = `${italic ? "italic " : ""}${weight} 100px ${sheetStyle(lang).fontFamily}`;
+  const w = fitCtx.measureText(String(text)).width;
+  // 3% margin: canvas and print layout never round exactly the same way
+  return w > 0 ? Math.min(max, Math.floor((width * 97) / w)) : max;
+}
+
+// One line of text at `max` px: squeezed horizontally when it is too wide (down
+// to 74%, as on the printed model), and only then set in a smaller size.
+function FitLine({ text, width, max, lang, latin }) {
+  const size = fitFont(text, width / 0.74, max, { lang });
+  const squeeze = Math.min(1, fitFont(text, width, 1000, { lang }) / size);
   return (
-    <div
+    <span
       style={{
-        display: "flex", alignItems: "center", justifyContent: "center", gap: 22,
-        borderBottom: `2.5px solid ${ACCENT}`, paddingBottom: 12, marginBottom: 14, ...exact,
+        display: "inline-block", fontSize: size, transform: `scaleX(${squeeze})`,
+        transformOrigin: isAr(lang) ? "right center" : "left center",
+        ...(latin ? ltr : { unicodeBidi: "isolate" }),
       }}
     >
-      <div style={{ ...word, textAlign: "right" }}>{first}</div>
-      {showroom?.logo && (
-        <div style={{ flexShrink: 0 }}>
-          <PrintLogo src={showroom.logo} size={96} />
-        </div>
-      )}
-      <div style={{ ...word, textAlign: "left" }}>{second}</div>
-    </div>
+      {text}
+    </span>
   );
 }
 
-export function FicheTechnique({ car, showroom, lang = "fr", price }) {
+function FicheHeader({ name }) {
+  const size = fitFont(name, 690, 124, { weight: 900, italic: true });
+  return (
+    <svg viewBox="40 45 773 290" style={{ display: "block", width: "100%", direction: "ltr", ...exact }}>
+      <g fill={INK}>
+        <path d="M67 196 C95 140 155 118 215 121 C310 124 400 136 492 146 C400 150 310 143 225 139 C150 136 105 155 67 196 Z" />
+        <path d="M264 125 C330 86 375 60 455 60 C560 60 625 88 690 112 C715 121 740 122 769 119 C735 130 690 131 655 122 C590 104 540 74 455 73 C390 73 350 100 302 128 Z" />
+        <path d="M475 131 C520 114 565 105 612 104 L655 118 C590 113 535 119 475 131 Z" />
+        <path d="M555 158 C610 138 665 132 720 134 C762 136 785 150 793 181 C770 158 745 149 705 147 C655 145 605 149 555 158 Z" />
+      </g>
+      <text
+        x="428" y="262" textAnchor="middle" fill={ACCENT}
+        fontSize={size} fontWeight="900" fontStyle="italic" fontFamily="Inter, Arial, sans-serif"
+      >
+        {name}
+      </text>
+      <path d="M107 324 C300 262 560 256 759 309 C560 282 300 282 107 324 Z" fill={INK} />
+    </svg>
+  );
+}
+
+export function FicheTechnique({ car, showroom, lang = "fr" }) {
   const x = x2(lang);
-  const ar = isAr(lang);
   const sp = car?.specs || {};
-  const shownPrice = price !== undefined && price !== null && price !== "" ? Number(price) : Number(car?.price || 0);
+  const name = (showroom?.name || "MHD AUTO").trim();
 
-  const specs = [
-    [x.engine, sp.engine],
-    [x.power, sp.power],
-    [x.gearboxSpec, sp.gearbox || x.gearboxLabels[car?.gearbox]],
-    [x.fuel, sp.fuel || x.energyLabels[car?.energy]],
-    [x.transmission, sp.transmission],
-    [x.consumption, sp.consumption],
-    [x.wheelbase, sp.wheelbase],
-    [x.trunk, sp.trunk],
-    [x.weight, sp.weight],
-    [x.tank, sp.tank],
-    [x.dimensions, sp.dimensions],
-    [x.seatsSpec, car?.seats],
-    [x.mileageSpec, car?.mileage != null ? formatAmount(car.mileage, x.kmUnit) : null],
+  // "150" → "150 CH"; a power typed with its unit is kept as is
+  const power = /^\s*\d+([.,]\d+)?\s*$/.test(sp.power || "") ? `${String(sp.power).trim()} ${x.horsepower}` : sp.power;
+  const gearbox = sp.gearbox || x.gearboxLabels[car?.gearbox] || "";
+  const transmission = sp.transmission || "";
+  const lines = [
     [x.color, car?.color],
-    [x.vin, car?.vin],
-  ].filter(([, v]) => v !== undefined && v !== null && v !== "");
+    [x.mileageSpec, car?.mileage != null && car.mileage !== "" ? formatAmount(car.mileage, x.kmUnit) : null, true],
+    [x.year, car?.year, true],
+    [x.motorisation, [sp.engine, power].filter(Boolean).join(" – "), true],
+    [
+      x.gearboxSpec,
+      transmission.toLowerCase().includes(gearbox.toLowerCase()) ? transmission || gearbox : [gearbox, transmission].filter(Boolean).join(" "),
+    ],
+    [x.fuel, sp.fuel || x.energyLabels[car?.energy]],
+  ];
 
-  // Specs laid out three per row — a stacked label over a big bold value —
-  // exactly like the windscreen fiche technique the showroom prints.
-  const rows = [];
-  for (let i = 0; i < specs.length; i += 3) rows.push(specs.slice(i, i + 3));
+  const LABEL_W = 246;
+  const VALUE_W = 326;
 
   return (
-    <div style={{ ...sheetStyle(lang, true), fontSize: "14px" }}>
-      <div style={{ flexShrink: 0 }}>
-        <FicheHeader showroom={showroom} lang={lang} />
-      </div>
-
-      {/* Vehicle identity — red band with the car name, like the windscreen sheet */}
+    <div style={{ ...sheetStyle(lang, true), height: "273mm", boxSizing: "border-box", border: `8px solid ${ACCENT}`, borderRadius: 38, padding: 6 }}>
       <div
         style={{
-          flexShrink: 0, textAlign: "center", background: ACCENT,
-          borderRadius: 10, padding: "18px 20px", ...exact,
+          flex: "1 1 auto", display: "flex", flexDirection: "column", boxSizing: "border-box",
+          border: `2px solid ${ACCENT}`, borderRadius: 25, padding: "14px 12px 12px", ...exact,
         }}
       >
-        <div style={{ fontWeight: 900, fontStyle: "italic", fontSize: 42, lineHeight: 1.05, textTransform: "uppercase", letterSpacing: "0.01em", color: "#fff", ...ltr }}>
-          {carName(car)}
+        <div style={{ flexShrink: 0, padding: "0 10px" }}>
+          <FicheHeader name={name} />
         </div>
-        {car?.year && (
-          <div
-            style={{
-              display: "inline-block", marginTop: 10, background: "#fff", color: ACCENT,
-              fontWeight: 900, fontSize: 18, padding: "5px 16px", borderRadius: 999,
-              letterSpacing: "0.06em", ...ltr, ...exact,
-            }}
-          >
-            {car.year}
-          </div>
-        )}
-      </div>
 
-      {/* SPÉCIFICATION — underlined heading, centered, like the printed sheet */}
-      <div style={{ flexShrink: 0, textAlign: "center", margin: "10px 0 2px" }}>
-        <span
-          style={{
-            display: "inline-block", fontSize: 24, fontWeight: 900, color: INK,
-            textTransform: "uppercase", letterSpacing: "0.08em",
-            borderBottom: `3px solid ${INK}`, paddingBottom: 5,
-          }}
-        >
-          {x.specification}
-        </span>
-      </div>
-
-      {/* Spec grid — stacked label over a big bold value, three per row */}
-      <div style={{ flex: "1 1 auto", minHeight: 0, display: "flex", flexDirection: "column", justifyContent: "center", padding: "8px 0" }}>
-        <div>
-          {rows.map((row, ri) => (
+        <div style={{ flex: "1 1 auto", display: "flex", flexDirection: "column", padding: "6px 20px 10px" }}>
+          {lines.map(([label, value, latin], i) => (
             <div
-              key={ri}
+              key={label}
               style={{
-                display: "flex",
-                borderBottom: ri === rows.length - 1 ? "none" : `1px solid ${LINE}`,
+                flex: "1 1 0", display: "flex", alignItems: "center", fontWeight: 700, lineHeight: 1.1, whiteSpace: "nowrap",
+                // the squeezed lines keep their full layout width: without this the
+                // browser would shrink the whole page to fit them
+                overflow: "hidden",
+                borderBottom: i === lines.length - 1 ? "none" : `1.5px solid ${MUTE}`,
               }}
             >
-              {row.map(([label, value], ci) => (
-                <div
-                  key={ci}
-                  style={{ flex: "1 1 0", minWidth: 0, padding: "13px 16px", textAlign: ar ? "right" : "left" }}
-                >
-                  <div style={{ fontSize: 16, fontWeight: 900, color: INK, textTransform: "uppercase", letterSpacing: "0.02em", lineHeight: 1.15 }}>
-                    {label}
-                  </div>
-                  <div style={{ marginTop: 5, fontSize: 21, fontWeight: 800, color: INK, lineHeight: 1.2, wordBreak: "break-word", ...ltr }}>
-                    {dash(value)}
-                  </div>
-                </div>
-              ))}
-              {row.length < 3 &&
-                Array.from({ length: 3 - row.length }).map((_, k) => (
-                  <div key={`pad-${k}`} style={{ flex: "1 1 0", minWidth: 0 }} />
-                ))}
+              <div style={{ width: LABEL_W, flexShrink: 0 }}><FitLine text={label} width={LABEL_W} max={46} lang={lang} /></div>
+              <div style={{ width: 48, flexShrink: 0, textAlign: "center", fontSize: 46 }}>:</div>
+              <div style={{ flex: "1 1 0", minWidth: 0 }}>
+                <FitLine text={dash(value)} width={VALUE_W} max={48} lang={lang} latin={latin} />
+              </div>
             </div>
           ))}
         </div>
 
-        {car?.fiche && (
-          <div style={{ marginTop: 12 }}>
-            <Frame title={x.vehicleDescription}>
-              <div style={{ fontSize: 14, fontWeight: 700, lineHeight: 1.45, whiteSpace: "pre-line" }}>{car.fiche}</div>
-            </Frame>
+        <div
+          style={{
+            flexShrink: 0, background: ACCENT, color: "#fff", borderRadius: 20, padding: "18px 24px 16px",
+            textAlign: "center", whiteSpace: "nowrap", ...exact,
+          }}
+        >
+          <div style={{ fontSize: fitFont(x.ficheThanks, 600, 46, { lang, italic: true }), fontWeight: 700, fontStyle: "italic", lineHeight: 1.2 }}>
+            {x.ficheThanks}
           </div>
-        )}
-      </div>
-
-      {/* Price banner — now the dominant element of the sheet, using the room
-          freed by dropping the plate line */}
-      <div
-        style={{
-          flexShrink: 0, background: ACCENT, color: "#fff", borderRadius: 12,
-          padding: "26px 30px", textAlign: "center", fontWeight: 900,
-          fontSize: 56, lineHeight: 1.05, letterSpacing: "0.02em", ...exact,
-        }}
-      >
-        <div style={{ fontSize: 22, textTransform: "uppercase", letterSpacing: "0.22em", opacity: 0.92, marginBottom: 6 }}>
-          {x.priceLabel}
+          <svg viewBox="0 0 600 32" style={{ display: "block", width: "100%", margin: "6px 0 4px", ...exact }}>
+            <path d="M20 16 L278 14.5 L278 17.5 Z M580 16 L322 14.5 L322 17.5 Z M300 1 L317 16 L300 31 L283 16 Z" fill="#fff" />
+          </svg>
+          {/* letter-spacing adds 0.22em per character to the measured width */}
+          <div style={{ fontSize: Math.min(34, fitFont(name, 600, 100, { weight: 700, italic: true }) * 0.7), fontWeight: 700, fontStyle: "italic", letterSpacing: "0.22em", lineHeight: 1.2, ...ltr }}>
+            {name}
+          </div>
         </div>
-        <span style={ltr}>{formatAmount(shownPrice)}</span>
-      </div>
-
-      {/* Closing line, centered at the very bottom of the page */}
-      <div
-        style={{
-          flexShrink: 0, marginTop: 14, paddingTop: 10, borderTop: `1px solid ${LINE}`,
-          textAlign: "center", fontWeight: 800, fontSize: 15, color: INK, letterSpacing: "0.02em",
-        }}
-      >
-        MHD AUTO - Merci de votre confiance.
       </div>
     </div>
   );

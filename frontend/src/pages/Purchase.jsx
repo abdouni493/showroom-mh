@@ -552,8 +552,7 @@ export default function Purchase() {
         label: t("print.fiche"),
         desc: t("print.ficheDesc"),
         icon: Gauge,
-        options: [{ name: "price", label: t("showroom.sellingPrice"), type: "number", default: String(p.sellingPrice ?? "") }],
-        render: (lang, o) => <FicheTechnique car={p.car} showroom={settings} lang={lang} price={o.price} />,
+        render: (lang) => <FicheTechnique car={p.car} showroom={settings} lang={lang} />,
       },
       {
         key: "bon-achat",
