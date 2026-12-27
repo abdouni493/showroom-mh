@@ -446,6 +446,7 @@
     "firstVersementHint": "Le client ne paie pas la totalité : indiquez la date de ce premier versement."
   },
   "sales": {
+    "shareSettledHint": "Le propriétaire a déjà été réglé : modifier cette part met aussi à jour son règlement.",
     "title": "Ventes",
     "filterNormal": "Normale",
     "filterDeposit": "Dépôt",

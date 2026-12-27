@@ -410,7 +410,7 @@ html[data-theme="light"] .glass-card::before {
 
 /* ---- form controls ----------------------------------------------------- */
 html[data-theme="light"] .input {
-  background: #ffffff;
+  background-color: #ffffff; /* not the shorthand: keeps the select arrow */
   border-color: rgba(15, 23, 42, 0.16);
   color: #0b0f19;
 }
@@ -422,7 +422,7 @@ html[data-theme="light"] .input:focus {
 html[data-theme="light"] select.input,
 html[data-theme="light"] select.input option,
 html[data-theme="light"] select option {
-  background: #ffffff;
+  background-color: #ffffff; /* not the shorthand: it would reset the arrow's no-repeat / position */
   color: #0b0f19;
 }
 html[data-theme="light"] select.input {

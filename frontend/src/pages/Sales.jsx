@@ -62,6 +62,8 @@ function SaleEditForm({ sale, onClose, onSaved }) {
   const [tvaRate, setTvaRate] = useState(String(sale.tvaRate ?? "19"));
   const [reductionType, setReductionType] = useState(sale.reductionType || "NONE");
   const [reductionValue, setReductionValue] = useState(String(sale.reductionValue ?? ""));
+  // null = not edited by the user yet
+  const [shareInput, setShareInput] = useState(null);
   const [amountPaid, setAmountPaid] = useState(String(sale.amountPaid ?? ""));
   const [clientTakeCar, setClientTakeCar] = useState(sale.clientTakeCar !== false);
   const [date, setDate] = useState(toDateTimeLocal(sale.date));
@@ -77,6 +79,18 @@ function SaleEditForm({ sale, onClose, onSaved }) {
   const paid = Number(amountPaid) || 0;
   const rest = Math.max(0, total - paid);
   const gain = total - (Number(sale.purchasePrice) || 0) - (Number(sale.carExpenses) || 0);
+
+  // Vehicle left by a client: part kept by the showroom / net owed to the owner.
+  // Once the owner has been paid, the amount handed over is kept and the share
+  // follows the price — unless the share itself is edited (see resyncSettlement).
+  const isClientCar = !!sale.isClientCar;
+  const carExpenses = Number(sale.carExpenses) || 0;
+  const shareEdited = shareInput !== null;
+  const storedShare = sale.settlement
+    ? total - (Number(sale.settlement.ownerAmount) || 0) - carExpenses
+    : Number(sale.showroomShare) || 0;
+  const share = shareEdited ? Math.max(0, Number(shareInput) || 0) : storedShare;
+  const ownerNet = total - share - carExpenses;
 
   const car = sale.car || {};
 
@@ -113,6 +127,7 @@ function SaleEditForm({ sale, onClose, onSaved }) {
         clientTakeCar,
         inspection,
         date,
+        ...(isClientCar && shareEdited ? { showroomShare: share } : {}),
       });
       onSaved(data);
     } catch (e) {
@@ -254,6 +269,23 @@ function SaleEditForm({ sale, onClose, onSaved }) {
                   </div>
                   <Field label={t("pos.value")}><input className="input" type="number" value={reductionValue} onChange={(e) => setReductionValue(e.target.value)} /></Field>
                 </>
+              )}
+
+              {/* Vehicle left by a client: the showroom part, as in the POS. */}
+              {isClientCar && (
+                <div className="pt-3 mt-1 border-t border-amber-500/25 space-y-2">
+                  <div className="flex items-center gap-2 text-amber-400">
+                    <HandCoins size={15} />
+                    <span className="label-caps !mb-0 !text-amber-400">{t("pos.clientCarTitle")}</span>
+                  </div>
+                  {sale.owner && (
+                    <p className="text-xs text-text-muted">{t("pos.owner")} : <span className="text-text-primary font-bold">{sale.owner.firstName} {sale.owner.lastName}</span></p>
+                  )}
+                  <Field label={t("pos.showroomShare")}><input className="input" type="number" min="0" placeholder="0" value={shareEdited ? shareInput : storedShare || ""} onChange={(e) => setShareInput(e.target.value)} /></Field>
+                  <div className="flex justify-between text-xs"><span className="text-text-muted">{t("sales.carExpenses")}</span><span className="text-amber-400">{formatAmount(carExpenses)}</span></div>
+                  <div className="flex justify-between text-sm font-bold"><span className="text-text-muted">{t("pos.ownerAmount")}</span><span className={ownerNet >= 0 ? "text-emerald-400" : "text-rose-400"}>{formatAmount(ownerNet)}</span></div>
+                  <p className="text-[0.65rem] text-text-muted italic">{t(sale.settled ? "sales.shareSettledHint" : "proforma.shareHint")}</p>
+                </div>
               )}
 
               <div className="pt-2 border-t border-red-600/15">
