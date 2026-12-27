@@ -13,6 +13,7 @@ import { toDateTimeLocal } from "../utils/format.js";
  * docs: [{
  *   key, label, desc, icon,
  *   options?: [{ name, label, type: "datetime"|"number"|"text", default }],
+ *   extra?: <ReactNode />,   // shown above the language buttons
  *   render: (lang, options) => <ReactNode />,
  * }]
  */
@@ -133,6 +134,8 @@ export default function PrintHub({ open, onClose, title, docs = [], footer }) {
                                 ))}
                               </div>
                             )}
+
+                            {doc.extra}
 
                             <div>
                               <p className="label-caps">{t("print.chooseLang")}</p>

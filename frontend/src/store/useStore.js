@@ -1,5 +1,9 @@
 import { create } from "zustand";
-import { auth as authApi, settingsApi, settlementsApi } from "../lib/api.js";
+import { auth as authApi, settingsApi, settlementsApi, ficheLayoutApi } from "../lib/api.js";
+import { DEFAULT_FICHE_LAYOUT } from "../lib/ficheLayout.js";
+
+let ficheSaveTimer = null;
+let ficheSaving = Promise.resolve();
 
 export const useStore = create((set, get) => ({
   user: null,
@@ -60,6 +64,26 @@ export const useStore = create((set, get) => ({
     } catch {
       /* settings are public; ignore failures */
     }
+  },
+
+  // Lines printed on the fiche technique, shared by all the vehicles.
+  ficheLayout: DEFAULT_FICHE_LAYOUT,
+  ficheLayoutStatus: null, // null | "saving" | "saved" | "local"
+  async loadFicheLayout() {
+    const layout = await ficheLayoutApi.get();
+    // never replace a change made while this was loading
+    if (layout && get().ficheLayoutStatus !== "saving") set({ ficheLayout: layout });
+  },
+  // Applied at once; saved shortly after, one save at a time and in order.
+  setFicheLayout(layout) {
+    set({ ficheLayout: layout, ficheLayoutStatus: "saving" });
+    clearTimeout(ficheSaveTimer);
+    ficheSaveTimer = setTimeout(() => {
+      ficheSaving = ficheSaving.then(async () => {
+        const ok = await ficheLayoutApi.save(layout);
+        if (get().ficheLayout === layout) set({ ficheLayoutStatus: ok ? "saved" : "local" });
+      });
+    }, 400);
   },
 
   setUser: (user) => set({ user }),

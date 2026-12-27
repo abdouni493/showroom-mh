@@ -4,6 +4,7 @@ import {
   ClientBlock, CarBlock, InspectionBlock, Signatures, Footer,
 } from "./PrintTemplates.jsx";
 import { formatAmount, formatDate, formatDateTime } from "../utils/format.js";
+import { DEFAULT_FICHE_LAYOUT } from "../lib/ficheLayout.js";
 import { numberToWords } from "../utils/numberToWords.js";
 import { paymentMethodLabel, versementMethod, versementObservation } from "./PaymentMethodSelect.jsx";
 
@@ -76,6 +77,16 @@ const D = {
     // Fiche technique
     ficheThanks: "Merci pour votre confiance",
     motorisation: "Motorisation",
+    vinShort: "N° de châssis",
+    transmission: "Transmission",
+    consumption: "Consommation",
+    wheelbase: "Empattement",
+    trunk: "Volume coffre",
+    weight: "Poids à vide",
+    tank: "Réservoir",
+    dimensions: "Dimensions",
+    seatsSpec: "Places",
+    priceLabel: "Prix",
     horsepower: "CH",
     gearboxSpec: "Boîte",
     fuel: "Carburant",
@@ -225,6 +236,16 @@ const D = {
     phoneNo: "رقم الهاتف",
     ficheThanks: "شكراً لثقتكم",
     motorisation: "المحرك",
+    vinShort: "رقم الهيكل",
+    transmission: "ناقل الحركة",
+    consumption: "الاستهلاك",
+    wheelbase: "قاعدة العجلات",
+    trunk: "حجم الصندوق",
+    weight: "الوزن الفارغ",
+    tank: "سعة الخزان",
+    dimensions: "الأبعاد",
+    seatsSpec: "عدد المقاعد",
+    priceLabel: "السعر",
     horsepower: "CH",
     gearboxSpec: "علبة السرعة",
     fuel: "الوقود",
@@ -661,8 +682,10 @@ export function ReceptionForm({ purchase, showroom, lang = "fr", dateTime, recei
 
 // ============================================================================
 // 4. FICHE TECHNIQUE — windscreen sheet, ONE full A4 page
-//    Rounded double border, car silhouette over the showroom name, six big
-//    "label : value" lines, and a thank-you panel at the bottom.
+//    Rounded double border, car silhouette over the showroom name, big
+//    "label : value" lines (chosen and ordered by the user, see
+//    FicheLayoutEditor) and a thank-you panel at the bottom. The lines share
+//    the free height, so the text gets smaller as lines are added.
 // ============================================================================
 // Largest font size (≤ max) at which `text` fits in `width` px on one line.
 let fitCtx = null;
@@ -694,7 +717,7 @@ function FitLine({ text, width, max, lang, latin }) {
 
 function FicheHeader({ name }) {
   // The drawing is 773 × 290 units, set 642px wide. The name is HTML text laid
-  // over it (not SVG text): the iPhone PDF export only draws SVG paths.
+  // over it so that it uses the same font handling as the rest.
   const k = 642 / 773;
   const size = fitFont(name, 690 * k, 124 * k, { weight: 900, italic: true });
   return (
@@ -721,7 +744,13 @@ function FicheHeader({ name }) {
   );
 }
 
-export function FicheTechnique({ car, showroom, lang = "fr" }) {
+const FICHE_LABEL_KEYS = {
+  engine: "motorisation", gearbox: "gearboxSpec", mileage: "mileageSpec", price: "priceLabel",
+  vehicle: "colVehicle", vin: "vinShort", seats: "seatsSpec",
+};
+export const ficheLabel = (key, lang) => x2(lang)[FICHE_LABEL_KEYS[key] || key];
+
+export function FicheTechnique({ car, showroom, lang = "fr", price, layout = DEFAULT_FICHE_LAYOUT }) {
   const x = x2(lang);
   const sp = car?.specs || {};
   const name = (showroom?.name || "MHD AUTO").trim();
@@ -730,23 +759,43 @@ export function FicheTechnique({ car, showroom, lang = "fr" }) {
   const power = /^\s*\d+([.,]\d+)?\s*$/.test(sp.power || "") ? `${String(sp.power).trim()} ${x.horsepower}` : sp.power;
   const gearbox = sp.gearbox || x.gearboxLabels[car?.gearbox] || "";
   const transmission = sp.transmission || "";
-  const lines = [
-    [x.color, car?.color],
-    [x.mileageSpec, car?.mileage != null && car.mileage !== "" ? formatAmount(car.mileage, x.kmUnit) : null, true],
-    [x.year, car?.year, true],
-    [x.motorisation, [sp.engine, power].filter(Boolean).join(" – "), true],
-    [
-      x.gearboxSpec,
-      transmission.toLowerCase().includes(gearbox.toLowerCase()) ? transmission || gearbox : [gearbox, transmission].filter(Boolean).join(" "),
+  const filled = (v) => v !== undefined && v !== null && v !== "";
+  // key → [value, always left-to-right]
+  const values = {
+    color: [car?.color],
+    mileage: [filled(car?.mileage) ? formatAmount(car.mileage, x.kmUnit) : null, true],
+    year: [car?.year, true],
+    engine: [[sp.engine, power].filter(Boolean).join(" – "), true],
+    // the transmission completes the gearbox, unless it has its own line
+    gearbox: [
+      layout.includes("transmission") || !transmission ? gearbox
+        : transmission.toLowerCase().includes(gearbox.toLowerCase()) ? transmission
+        : [gearbox, transmission].filter(Boolean).join(" "),
     ],
-    [x.fuel, sp.fuel || x.energyLabels[car?.energy]],
-  ];
+    fuel: [sp.fuel || x.energyLabels[car?.energy]],
+    vehicle: [[car?.brand, car?.model].filter(Boolean).join(" "), true],
+    price: [Number(price) > 0 ? formatAmount(price) : null, true],
+    plate: [car?.plate, true],
+    vin: [car?.vin, true],
+    seats: [car?.seats, true],
+    keys: [car?.keysCount, true],
+    transmission: [transmission],
+    consumption: [sp.consumption, true],
+    wheelbase: [sp.wheelbase, true],
+    trunk: [sp.trunk, true],
+    weight: [sp.weight, true],
+    tank: [sp.tank, true],
+    dimensions: [sp.dimensions, true],
+  };
+  const lines = layout.filter((key) => values[key]).map((key) => [ficheLabel(key, lang), ...values[key]]);
 
   const LABEL_W = 246;
   const VALUE_W = 326;
+  // about 560px are left for the lines between the header and the bottom panel
+  const lineSize = Math.min(48, Math.floor((560 / lines.length) * 0.62));
 
   return (
-    <div data-pdf-name="fiche-technique" style={{ ...sheetStyle(lang, true), height: "273mm", boxSizing: "border-box", border: `8px solid ${ACCENT}`, borderRadius: 38, padding: 6 }}>
+    <div style={{ ...sheetStyle(lang, true), height: "273mm", boxSizing: "border-box", border: `8px solid ${ACCENT}`, borderRadius: 38, padding: 6 }}>
       <div
         style={{
           flex: "1 1 auto", display: "flex", flexDirection: "column", boxSizing: "border-box",
@@ -757,7 +806,7 @@ export function FicheTechnique({ car, showroom, lang = "fr" }) {
           <FicheHeader name={name} />
         </div>
 
-        <div style={{ flex: "1 1 auto", display: "flex", flexDirection: "column", padding: "6px 20px 10px" }}>
+        <div style={{ flex: "1 1 auto", minHeight: 0, display: "flex", flexDirection: "column", padding: "6px 20px 10px" }}>
           {lines.map(([label, value, latin], i) => (
             <div
               key={label}
@@ -769,10 +818,10 @@ export function FicheTechnique({ car, showroom, lang = "fr" }) {
                 borderBottom: i === lines.length - 1 ? "none" : `1.5px solid ${MUTE}`,
               }}
             >
-              <div style={{ width: LABEL_W, flexShrink: 0 }}><FitLine text={label} width={LABEL_W} max={46} lang={lang} /></div>
-              <div style={{ width: 48, flexShrink: 0, textAlign: "center", fontSize: 46 }}>:</div>
+              <div style={{ width: LABEL_W, flexShrink: 0 }}><FitLine text={label} width={LABEL_W} max={lineSize} lang={lang} /></div>
+              <div style={{ width: 48, flexShrink: 0, textAlign: "center", fontSize: lineSize }}>:</div>
               <div style={{ flex: "1 1 0", minWidth: 0 }}>
-                <FitLine text={dash(value)} width={VALUE_W} max={48} lang={lang} latin={latin} />
+                <FitLine text={dash(value)} width={VALUE_W} max={lineSize} lang={lang} latin={latin} />
               </div>
             </div>
           ))}

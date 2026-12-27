@@ -18,6 +18,7 @@ import { CarImage } from "../components/CarCard.jsx";
 import { PurchaseInvoice } from "../components/PrintTemplates.jsx";
 import { BonEntree, EngagementDepot, ReceptionForm, FicheTechnique } from "../components/PrintDocs.jsx";
 import PrintHub from "../components/PrintHub.jsx";
+import FicheLayoutEditor from "../components/FicheLayoutEditor.jsx";
 import { formatAmount, formatDate, toDateTimeLocal } from "../utils/format.js";
 import DateInput from "../components/DateInput.jsx";
 
@@ -499,7 +500,8 @@ function SourceBadge({ sourceType }) {
 export default function Purchase() {
   const { t } = useTranslation();
   const can = useCan();
-  const { settings } = useStore();
+  const { settings, ficheLayout, loadFicheLayout } = useStore();
+  useEffect(() => { loadFicheLayout(); }, [loadFicheLayout]);
   const toast = useToast();
   const [filter, setFilter] = useState("");
   const [search, setSearch] = useState("");
@@ -552,7 +554,8 @@ export default function Purchase() {
         label: t("print.fiche"),
         desc: t("print.ficheDesc"),
         icon: Gauge,
-        render: (lang) => <FicheTechnique car={p.car} showroom={settings} lang={lang} />,
+        extra: can("purchase", "edit") ? <FicheLayoutEditor /> : null,
+        render: (lang) => <FicheTechnique car={p.car} showroom={settings} lang={lang} price={p.sellingPrice} layout={ficheLayout} />,
       },
       {
         key: "bon-achat",

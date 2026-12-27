@@ -1,3 +1,4 @@
+import { normalizeFicheLayout } from "./ficheLayout.js";
 import { supabase, uploadFile, toCamel, BUCKETS, createIsolatedClient } from "./supabase.js";
 import { compressForBucket, extForType } from "./imageCompression.js";
 
@@ -465,13 +466,44 @@ export const statsResetApi = {
     try { localStorage.setItem(STATS_RESET_LS_KEY, JSON.stringify(norm)); } catch { /* ignore */ }
     try {
       const row = await getSettingsRow();
+      // Merged: the same column also holds the fiche technique layout.
       const q = row?.id
-        ? supabase.from("settings").update({ stats_reset: norm }).eq("id", row.id)
+        ? supabase.from("settings").update({ stats_reset: { ...row.stats_reset, ...norm } }).eq("id", row.id)
         : supabase.from("settings").insert({ stats_reset: norm });
       const { error } = await q;
       if (error) throw error;
     } catch { /* column not added yet — the localStorage copy still persists it */ }
     return norm;
+  },
+};
+
+// ── FICHE TECHNIQUE LAYOUT ───────────────────────────────────
+// Which lines the fiche technique prints, in order, for every vehicle. Stored
+// under `ficheLayout` in the existing settings.stats_reset JSONB, so that no
+// database migration is needed, with a localStorage copy as a fallback.
+const FICHE_LS_KEY = "showroom-fiche-layout";
+
+export const ficheLayoutApi = {
+  async get() {
+    try {
+      const saved = normalizeFicheLayout((await getSettingsRow())?.stats_reset?.ficheLayout);
+      if (saved) return saved;
+    } catch { /* offline — use the local copy */ }
+    try { return normalizeFicheLayout(JSON.parse(localStorage.getItem(FICHE_LS_KEY) || "null")); } catch { return null; }
+  },
+  // Resolves to true when saved for everybody, false when only on this device.
+  async save(layout) {
+    try { localStorage.setItem(FICHE_LS_KEY, JSON.stringify(layout)); } catch { /* ignore */ }
+    try {
+      const row = await getSettingsRow();
+      if (!row?.id) return false;
+      const { data, error } = await supabase
+        .from("settings")
+        .update({ stats_reset: { ...row.stats_reset, ficheLayout: layout } })
+        .eq("id", row.id)
+        .select("id");
+      return !error && data?.length > 0;
+    } catch { return false; }
   },
 };
 
