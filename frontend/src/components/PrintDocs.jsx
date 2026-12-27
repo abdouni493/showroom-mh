@@ -693,23 +693,31 @@ function FitLine({ text, width, max, lang, latin }) {
 }
 
 function FicheHeader({ name }) {
-  const size = fitFont(name, 690, 124, { weight: 900, italic: true });
+  // The drawing is 773 × 290 units, set 642px wide. The name is HTML text laid
+  // over it (not SVG text): the iPhone PDF export only draws SVG paths.
+  const k = 642 / 773;
+  const size = fitFont(name, 690 * k, 124 * k, { weight: 900, italic: true });
   return (
-    <svg viewBox="40 45 773 290" style={{ display: "block", width: "100%", direction: "ltr", ...exact }}>
-      <g fill={INK}>
-        <path d="M67 196 C95 140 155 118 215 121 C310 124 400 136 492 146 C400 150 310 143 225 139 C150 136 105 155 67 196 Z" />
-        <path d="M264 125 C330 86 375 60 455 60 C560 60 625 88 690 112 C715 121 740 122 769 119 C735 130 690 131 655 122 C590 104 540 74 455 73 C390 73 350 100 302 128 Z" />
-        <path d="M475 131 C520 114 565 105 612 104 L655 118 C590 113 535 119 475 131 Z" />
-        <path d="M555 158 C610 138 665 132 720 134 C762 136 785 150 793 181 C770 158 745 149 705 147 C655 145 605 149 555 158 Z" />
-      </g>
-      <text
-        x="428" y="262" textAnchor="middle" fill={ACCENT}
-        fontSize={size} fontWeight="900" fontStyle="italic" fontFamily="Inter, Arial, sans-serif"
+    <div style={{ position: "relative", width: 642, height: 290 * k, margin: "0 auto", direction: "ltr" }}>
+      <svg viewBox="40 45 773 290" style={{ display: "block", width: "100%", height: "100%", ...exact }}>
+        <g fill={INK}>
+          <path d="M67 196 C95 140 155 118 215 121 C310 124 400 136 492 146 C400 150 310 143 225 139 C150 136 105 155 67 196 Z" />
+          <path d="M264 125 C330 86 375 60 455 60 C560 60 625 88 690 112 C715 121 740 122 769 119 C735 130 690 131 655 122 C590 104 540 74 455 73 C390 73 350 100 302 128 Z" />
+          <path d="M475 131 C520 114 565 105 612 104 L655 118 C590 113 535 119 475 131 Z" />
+          <path d="M555 158 C610 138 665 132 720 134 C762 136 785 150 793 181 C770 158 745 149 705 147 C655 145 605 149 555 158 Z" />
+        </g>
+        <path d="M107 324 C300 262 560 256 759 309 C560 282 300 282 107 324 Z" fill={INK} />
+      </svg>
+      {/* baseline on y = 262: about 0.864em below the top of a 1em line */}
+      <div
+        style={{
+          position: "absolute", left: 0, right: 0, top: (262 - 45) * k - 0.864 * size, textAlign: "center", whiteSpace: "nowrap",
+          color: ACCENT, fontSize: size, lineHeight: 1, fontWeight: 900, fontStyle: "italic", fontFamily: "Inter, Arial, sans-serif",
+        }}
       >
         {name}
-      </text>
-      <path d="M107 324 C300 262 560 256 759 309 C560 282 300 282 107 324 Z" fill={INK} />
-    </svg>
+      </div>
+    </div>
   );
 }
 
@@ -738,14 +746,14 @@ export function FicheTechnique({ car, showroom, lang = "fr" }) {
   const VALUE_W = 326;
 
   return (
-    <div style={{ ...sheetStyle(lang, true), height: "273mm", boxSizing: "border-box", border: `8px solid ${ACCENT}`, borderRadius: 38, padding: 6 }}>
+    <div data-pdf-name="fiche-technique" style={{ ...sheetStyle(lang, true), height: "273mm", boxSizing: "border-box", border: `8px solid ${ACCENT}`, borderRadius: 38, padding: 6 }}>
       <div
         style={{
           flex: "1 1 auto", display: "flex", flexDirection: "column", boxSizing: "border-box",
           border: `2px solid ${ACCENT}`, borderRadius: 25, padding: "14px 12px 12px", ...exact,
         }}
       >
-        <div style={{ flexShrink: 0, padding: "0 10px" }}>
+        <div style={{ flexShrink: 0 }}>
           <FicheHeader name={name} />
         </div>
 

@@ -308,6 +308,7 @@ html { scroll-behavior: smooth; }
      10mm margin the templates expect is applied as padding on .print-area
      instead, keeping the same printable content area. */
   @page { size: A4 portrait; margin: 0; }
+  html, body { background: #fff !important; }
 
   body * { visibility: hidden; }
   .print-area, .print-area * { visibility: visible; }
