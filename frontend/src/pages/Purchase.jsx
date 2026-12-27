@@ -326,6 +326,8 @@ function PurchaseForm({ onClose, onSaved, editTarget }) {
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <Field label={t("car.brand")} required><input className="input" value={car.brand || ""} onChange={setCarField("brand")} /></Field>
               <Field label={t("car.model")} required><input className="input" value={car.model || ""} onChange={setCarField("model")} /></Field>
+              <Field label={t("car.finition")}><input className="input" value={car.specs?.finition || ""} onChange={setSpec("finition")} placeholder={t("car.finitionPlaceholder")} /></Field>
+              <Field label={t("car.motorisation")}><input className="input" value={car.specs?.motorisation || ""} onChange={setSpec("motorisation")} placeholder={t("car.motorisationPlaceholder")} /></Field>
               <Field label={t("car.plate")}><input className="input" value={car.plate || ""} onChange={setCarField("plate")} /></Field>
               <Field label={t("car.year")}>
                 <CreatableSelect
@@ -724,6 +726,7 @@ export default function Purchase() {
               {Object.entries({
                 [t("purchase.reference")]: viewItem.reference, [t("common.date")]: formatDate(viewItem.date),
                 [t("common.vehicle")]: `${viewItem.car?.brand} ${viewItem.car?.model}`, [t("car.plate")]: viewItem.car?.plate,
+                [t("car.finition")]: viewItem.car?.specs?.finition || "—", [t("car.motorisation")]: viewItem.car?.specs?.motorisation || "—",
                 [t("purchase.source")]: viewItem.sourceType === "CLIENT"
                   ? `${viewItem.client?.firstName} ${viewItem.client?.lastName}`
                   : settings?.name || t("purchase.sourceShowroom"),

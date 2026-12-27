@@ -76,6 +76,8 @@ function CarDetail({ car }) {
           <DRow label={t("car.year")} value={car.year} />
           <DRow label={t("car.color")} value={car.color} />
           <DRow label={t("car.energy")} value={ENERGY_LABELS[car.energy]} />
+          <DRow label={t("car.finition")} value={car.specs?.finition} />
+          <DRow label={t("car.motorisation")} value={car.specs?.motorisation} />
           <DRow label={t("car.gearbox")} value={GEARBOX_LABELS[car.gearbox]} />
           <DRow label={t("car.seats")} value={car.seats} />
           <DRow label={t("car.mileage")} value={car.mileage != null ? formatAmount(car.mileage, "km") : null} />

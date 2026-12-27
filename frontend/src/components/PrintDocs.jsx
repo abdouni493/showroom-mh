@@ -77,6 +77,7 @@ const D = {
     // Fiche technique
     ficheThanks: "Merci pour votre confiance",
     motorisation: "Motorisation",
+    finition: "Finition",
     vinShort: "N° de châssis",
     transmission: "Transmission",
     consumption: "Consommation",
@@ -236,6 +237,7 @@ const D = {
     phoneNo: "رقم الهاتف",
     ficheThanks: "شكراً لثقتكم",
     motorisation: "المحرك",
+    finition: "الفئة",
     vinShort: "رقم الهيكل",
     transmission: "ناقل الحركة",
     consumption: "الاستهلاك",
@@ -762,10 +764,14 @@ export function FicheTechnique({ car, showroom, lang = "fr", price, layout = DEF
   const filled = (v) => v !== undefined && v !== null && v !== "";
   // key → [value, always left-to-right]
   const values = {
+    brand: [car?.brand],
+    model: [car?.model, true],
+    finition: [sp.finition, true],
     color: [car?.color],
     mileage: [filled(car?.mileage) ? formatAmount(car.mileage, x.kmUnit) : null, true],
     year: [car?.year, true],
-    engine: [[sp.engine, power].filter(Boolean).join(" – "), true],
+    // vehicles entered before the "Motorisation" field: engine + power
+    engine: [sp.motorisation || [sp.engine, power].filter(Boolean).join(" – "), true],
     // the transmission completes the gearbox, unless it has its own line
     gearbox: [
       layout.includes("transmission") || !transmission ? gearbox
